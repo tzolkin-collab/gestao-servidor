@@ -1,6 +1,8 @@
 // Liga, testa e desliga os avisos (Web Push) neste aparelho. A inscrição é do
 // navegador; a nuvem só guarda o endereço e as chaves dela (push.rs).
 
+import { server, t } from "./idioma.js";
+
 const stateBox = document.getElementById("state");
 const actions = document.getElementById("actions");
 
@@ -23,7 +25,7 @@ function button(text, onclick, main = false) {
     try {
       await onclick();
     } catch (error) {
-      show(error.message || "Não deu certo. Tente de novo.", "bad");
+      show(error.message || t("Não deu certo. Tente de novo."), "bad");
     } finally {
       node.disabled = false;
     }
@@ -47,11 +49,11 @@ async function api(path, body) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (error) {
-    throw new Error("Sem conexão com a nuvem.");
+    throw new Error(t("Sem conexão com a nuvem."));
   }
-  if (response.status === 401) throw Object.assign(new Error("Este aparelho ainda não está conectado ao Gestão."), { signedOut: true });
+  if (response.status === 401) throw Object.assign(new Error(t("Este aparelho ainda não está conectado ao Gestão.")), { signedOut: true });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.detail || "A nuvem recusou o pedido.");
+  if (!response.ok) throw new Error(server(data.detail) || t("A nuvem recusou o pedido."));
   return data;
 }
 
@@ -105,34 +107,34 @@ async function turnOff() {
 
 async function sendTest() {
   const result = await api("/api/v1/push/test", {});
-  if (result.delivered > 0) show("Teste enviado. Ele deve aparecer em alguns segundos.\nSe o app estiver aberto na tela, olhe a central de notificações.", "good");
+  if (result.delivered > 0) show(t("Teste enviado. Ele deve aparecer em alguns segundos.\nSe o app estiver aberto na tela, olhe a central de notificações."), "good");
   else if (result.gone > 0) {
-    show("A inscrição deste aparelho tinha vencido. Ligue os avisos de novo.", "bad");
-    setActions(button("Ligar avisos", turnOn, true));
-  } else show("O serviço de avisos recusou o teste. Tente de novo em um minuto.", "bad");
+    show(t("A inscrição deste aparelho tinha vencido. Ligue os avisos de novo."), "bad");
+    setActions(button(t("Ligar avisos"), turnOn, true));
+  } else show(t("O serviço de avisos recusou o teste. Tente de novo em um minuto."), "bad");
 }
 
 async function refresh() {
   if (!supported) {
     if (isApple && !installed) {
-      show("No iPhone, os avisos só funcionam com o Gestão instalado na tela inicial.\n\n1. Abra " + location.host + " no Safari.\n2. Toque em Compartilhar e em \"Adicionar à Tela de Início\".\n3. Abra o Gestão pelo ícone novo e volte a esta página.");
+      show(t("No iPhone, os avisos só funcionam com o Gestão instalado na tela inicial.\n\n1. Abra {0} no Safari.\n2. Toque em Compartilhar e em \"Adicionar à Tela de Início\".\n3. Abra o Gestão pelo ícone novo e volte a esta página.", location.host));
     } else if (isApple) {
-      show("Este iPhone não oferece avisos para apps da tela inicial. É preciso o iOS 16.4 ou mais novo.", "bad");
+      show(t("Este iPhone não oferece avisos para apps da tela inicial. É preciso o iOS 16.4 ou mais novo."), "bad");
     } else {
-      show("Este navegador não recebe avisos.", "bad");
+      show(t("Este navegador não recebe avisos."), "bad");
     }
     return setActions();
   }
   if (Notification.permission === "denied") {
-    show("Os avisos do Gestão estão bloqueados neste aparelho.\nNo iPhone: Ajustes → Notificações → Gestão → Permitir Notificações.", "bad");
-    return setActions(button("Conferir de novo", refresh));
+    show(t("Os avisos do Gestão estão bloqueados neste aparelho.\nNo iPhone: Ajustes → Notificações → Gestão → Permitir Notificações."), "bad");
+    return setActions(button(t("Conferir de novo"), refresh));
   }
   let status;
   try {
     status = await api("/api/v1/push/status");
   } catch (error) {
     show(error.message, "bad");
-    return setActions(error.signedOut ? link("Conectar este aparelho", "/") : button("Tentar de novo", refresh));
+    return setActions(error.signedOut ? link(t("Conectar este aparelho"), "/") : button(t("Tentar de novo"), refresh));
   }
   const worker = await navigator.serviceWorker.getRegistration("/");
   const subscription = worker ? await worker.pushManager.getSubscription() : null;
@@ -140,11 +142,11 @@ async function refresh() {
   if (on) {
     // A nuvem pode ter perdido a inscrição (banco restaurado): manda de novo, sem perguntar nada.
     if (!status.subscribed) await api("/api/v1/push/subscribe", subscription.toJSON());
-    show("Avisos ligados neste aparelho.", "good");
-    return setActions(button("Mandar um aviso de teste", sendTest, true), button("Desligar neste aparelho", turnOff));
+    show(t("Avisos ligados neste aparelho."), "good");
+    return setActions(button(t("Mandar um aviso de teste"), sendTest, true), button(t("Desligar neste aparelho"), turnOff));
   }
-  show("Os avisos estão desligados neste aparelho.");
-  setActions(button("Ligar avisos", turnOn, true));
+  show(t("Os avisos estão desligados neste aparelho."));
+  setActions(button(t("Ligar avisos"), turnOn, true));
 }
 
 // -- o que chega: os ajustes valem para todos os aparelhos (push.rs) ----------------
@@ -179,12 +181,12 @@ async function saveSettings() {
   fillSettings(wanted);
   try {
     lastSaved = await api("/api/v1/push/settings", wanted);
-    savedBox.textContent = "Salvo.";
+    savedBox.textContent = t("Salvo.");
     savedBox.className = "hint good";
     setTimeout(() => { savedBox.textContent = savedHint; savedBox.className = "hint"; }, 2500);
   } catch (error) {
     if (lastSaved) fillSettings(lastSaved);
-    savedBox.textContent = `Não salvou: ${error.message}`;
+    savedBox.textContent = t`Não salvou: ${error.message}`;
     savedBox.className = "hint bad";
   }
 }
@@ -203,4 +205,4 @@ settingsForm.addEventListener("change", saveSettings);
 settingsForm.addEventListener("submit", (event) => event.preventDefault());
 loadSettings();
 
-refresh().catch((error) => show(error.message || "Não deu para conferir os avisos.", "bad"));
+refresh().catch((error) => show(error.message || t("Não deu para conferir os avisos."), "bad"));

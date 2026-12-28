@@ -4,6 +4,8 @@
 //! não entra nela. Quem manda é a Echo: a nuvem dispara um gatilho do Voice Monkey,
 //! ele inicia uma rotina da Alexa, e a rotina liga o PC cadastrado na skill
 //! RemoteRelay. O token do Voice Monkey fica cifrado com `SECRET_KEY`; só o PC troca.
+//!
+//! Quem tem a própria skill (alexa.rs) não passa por nenhum dos dois: ela vem primeiro.
 
 use std::time::Duration;
 
@@ -16,7 +18,7 @@ use serde_json::{json, Value};
 use crate::ai::{open, seal};
 use crate::auth::Device;
 use crate::error::{ApiError, ApiResult};
-use crate::{values, AppState};
+use crate::{alexa, values, AppState};
 
 pub const DEFAULT_URL: &str = "https://api-v3.voicemonkey.io/trigger";
 /// Quanto esperar o Voice Monkey.
@@ -24,7 +26,7 @@ const PATIENCE: Duration = Duration::from_secs(15);
 /// Um pedido por vez: toques seguidos não gastam a cota do mês.
 const PAUSE_SECONDS: i64 = 20;
 
-fn host_only(device: &Device) -> ApiResult<()> {
+pub(crate) fn host_only(device: &Device) -> ApiResult<()> {
     if device.host {
         return Ok(());
     }
@@ -33,7 +35,7 @@ fn host_only(device: &Device) -> ApiResult<()> {
     ))
 }
 
-fn secret(state: &AppState) -> ApiResult<&[u8; 32]> {
+pub(crate) fn secret(state: &AppState) -> ApiResult<&[u8; 32]> {
     state
         .ai
         .secret
@@ -102,8 +104,12 @@ pub async fn status(State(state): State<AppState>, _device: Device) -> ApiResult
         sqlx::query_as("SELECT ending, gatilho, asked_at, asked_by FROM pc_wake WHERE id = 1")
             .fetch_optional(&state.db)
             .await?;
+    let (skill, linked, name) = alexa::state_of(&state).await?;
     Ok(Json(json!({
-        "ready": row.is_some() && state.ai.secret.is_some(),
+        "ready": linked || (row.is_some() && state.ai.secret.is_some()),
+        "skill": skill,
+        "skill_linked": linked,
+        "skill_name": name,
         "ending": row.as_ref().map(|r| r.0.clone()),
         "trigger": row.as_ref().map(|r| r.1.clone()),
         "asked_at": row.as_ref().and_then(|r| r.2).map(values::format_datetime),
@@ -117,6 +123,13 @@ pub async fn wake(State(state): State<AppState>, device: Device) -> ApiResult<Js
     if !device.host && state.relay.online() {
         return Ok(Json(
             json!({ "online": true, "message": "O PC já está ligado." }),
+        ));
+    }
+    if alexa::state_of(&state).await?.1 {
+        alexa::press(&state, &device.name).await?;
+        tracing::info!(aparelho = %device.name, "pedido para ligar o PC, pela skill");
+        return Ok(Json(
+            json!({ "online": false, "message": "Pedido entregue à Alexa." }),
         ));
     }
     let row: Option<(Vec<u8>, String)> =
@@ -203,6 +216,10 @@ fn refusal(status: u16, code: &str) -> String {
         _ => format!("O Voice Monkey não conseguiu falar com a Alexa (erro {status})."),
     }
 }
+
+/// Os testes no banco dividem a mesma ligação com a Alexa: um de cada vez.
+#[cfg(test)]
+pub(crate) static ONE_TEST: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 #[cfg(test)]
 mod tests {
@@ -318,6 +335,7 @@ mod tests {
             eprintln!("ligar_o_pc_no_mysql: sem TEST_DATABASE_URL, pulado");
             return;
         };
+        let _alone = ONE_TEST.lock().await;
         let db = sqlx::mysql::MySqlPoolOptions::new()
             .connect(&url)
             .await

@@ -43,6 +43,9 @@ pub struct Config {
     pub turn_limit: Duration,
     /// Onde fica o gatilho da Alexa (wake.rs); os testes apontam a um de mentira.
     pub wake_url: String,
+    /// Login e eventos da Alexa (alexa.rs); idem.
+    pub alexa_token_url: String,
+    pub alexa_events_url: String,
 }
 
 impl Config {
@@ -72,6 +75,8 @@ impl Config {
             http,
             turn_limit: TURN_LIMIT,
             wake_url: crate::wake::DEFAULT_URL.into(),
+            alexa_token_url: crate::alexa::TOKEN_URL.into(),
+            alexa_events_url: crate::alexa::EVENTS_URL.into(),
         }
     }
 }
@@ -599,7 +604,8 @@ pub(crate) fn system_prompt() -> String {
     format!(
         "Você é o assistente do gestão da pessoa, rodando na nuvem. Agora é {} ({weekday}), \
          horário de Brasília.\n\
-         - Responda em português do Brasil, direto e curto.\n\
+         - Responda no idioma em que a pessoa escrever; na dúvida, em português do Brasil. \
+         Seja direto e curto.\n\
          - Consulte os dados com as ferramentas antes de responder; não invente registro, \
          valor nem data. Se não achou, diga que não achou.\n\
          - Coleções: tarefas, projetos, lancamentos (financeiro), metas, reunioes, contatos.\n\

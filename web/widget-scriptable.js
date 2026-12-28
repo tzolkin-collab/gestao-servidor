@@ -5,13 +5,16 @@
 const URL_BASE = "__URL__";
 const CHAVE = "__CHAVE__";
 const VERSAO = 2;
+const INGLES = "__IDIOMA__" === "en";
+const t = (pt, en) => (INGLES ? en : pt);
 
 // Parâmetro do widget (segure o widget → Editar Widget → Parameter):
 //   vazio        resumo do dia
 //   tarefas      só tarefas
 //   reunioes     só reuniões
 //   financeiro   só dinheiro
-const MODO = String(args.widgetParameter || "").trim().toLowerCase();
+const PEDIDO = String(args.widgetParameter || "").trim().toLowerCase();
+const MODO = { tasks: "tarefas", meetings: "reunioes", finance: "financeiro" }[PEDIDO] || PEDIDO;
 
 // Claro e escuro acompanham o aparelho.
 const par = (claro, escuro) => Color.dynamic(new Color(claro), new Color(escuro));
@@ -37,7 +40,7 @@ async function carregar() {
     const dados = await pedido.loadJSON();
     if (!dados || !dados.tasks) {
       const recusada = pedido.response && pedido.response.statusCode === 401;
-      return { erro: recusada ? "Chave desligada. Gere outra no Gestão." : "A nuvem não respondeu." };
+      return { erro: recusada ? t("Chave desligada. Gere outra no Gestão.", "Key turned off. Create another in Gestão.") : t("A nuvem não respondeu.", "The cloud didn't answer.") };
     }
     arquivos.writeString(guardado, JSON.stringify(dados));
     return dados;
@@ -51,7 +54,7 @@ async function carregar() {
         return antigo;
       }
     }
-    return { erro: "Sem conexão." };
+    return { erro: t("Sem conexão.", "No connection.") };
   }
 }
 
@@ -113,19 +116,19 @@ function proximaReuniao(dados) {
 }
 
 function resumoTarefas(dados) {
-  const t = dados.tasks;
-  if (t.today === 0 && t.late === 0) return "Nada para hoje";
-  if (t.late === 0) return plural(t.today, "tarefa hoje", "tarefas hoje");
-  if (t.today === 0) return plural(t.late, "atrasada", "atrasadas");
-  return t.today + " hoje · " + plural(t.late, "atrasada", "atrasadas");
+  const n = dados.tasks;
+  if (n.today === 0 && n.late === 0) return t("Nada para hoje", "Nothing for today");
+  if (n.late === 0) return plural(n.today, t("tarefa hoje", "task today"), t("tarefas hoje", "tasks today"));
+  if (n.today === 0) return plural(n.late, t("atrasada", "overdue"), t("atrasadas", "overdue"));
+  return n.today + t(" hoje · ", " today · ") + plural(n.late, t("atrasada", "overdue"), t("atrasadas", "overdue"));
 }
 
 function cabecalho(widget, dados, titulo) {
   const topo = fileira(widget);
   texto(topo, titulo, 11, COR.suave, "forte");
   topo.addSpacer();
-  if (dados.script > VERSAO) texto(topo, "script novo no Gestão", 10, COR.azul, "forte");
-  else if (dados.antigo) texto(topo, "sem conexão", 10, COR.vermelho);
+  if (dados.script > VERSAO) texto(topo, t("script novo no Gestão", "new script in Gestão"), 10, COR.azul, "forte");
+  else if (dados.antigo) texto(topo, t("sem conexão", "offline"), 10, COR.vermelho);
   else texto(topo, dados.updated, 10, COR.suave);
   widget.addSpacer(8);
 }
@@ -146,7 +149,7 @@ function linhaTarefa(widget, item, toque) {
 
 function blocoTarefas(widget, dados, quantas, toque) {
   const itens = dados.tasks.items.slice(0, quantas);
-  if (itens.length === 0) return vazio(widget, "Nada pendente para hoje");
+  if (itens.length === 0) return vazio(widget, t("Nada pendente para hoje", "Nothing pending for today"));
   itens.forEach((item, i) => {
     if (i > 0) widget.addSpacer(5);
     linhaTarefa(widget, item, toque);
@@ -154,14 +157,14 @@ function blocoTarefas(widget, dados, quantas, toque) {
   const resto = dados.tasks.today + dados.tasks.late - itens.length;
   if (resto > 0) {
     widget.addSpacer(4);
-    texto(widget, "e mais " + resto, 11, COR.suave);
+    texto(widget, t("e mais ", "and more: ") + resto, 11, COR.suave);
   }
 }
 
 function linhaReuniao(widget, dados, reuniao, toque, destaque) {
   const linha = fileira(widget, 7);
   icone(linha, "calendar", 12, COR.azul);
-  texto(linha, reuniao.time || "hoje", 13, COR.azul, "forte");
+  texto(linha, reuniao.time || t("hoje", "today"), 13, COR.azul, "forte");
   texto(linha, reuniao.title, 13, COR.texto);
   linha.addSpacer();
   // Faltando menos de uma hora, o próprio iPhone conta o tempo, sem esperar o widget atualizar.
@@ -181,7 +184,7 @@ function blocoReunioes(widget, dados, quantas, toque) {
   const proxima = proximaReuniao(dados);
   const inicio = proxima ? dados.meetings.indexOf(proxima) : 0;
   const itens = dados.meetings.slice(inicio, inicio + quantas);
-  if (itens.length === 0) return vazio(widget, dados.meetings.length ? "Reuniões de hoje encerradas" : "Nenhuma reunião hoje");
+  if (itens.length === 0) return vazio(widget, dados.meetings.length ? t("Reuniões de hoje encerradas", "Today's meetings are over") : t("Nenhuma reunião hoje", "No meetings today"));
   itens.forEach((item, i) => {
     if (i > 0) widget.addSpacer(5);
     linhaReuniao(widget, dados, item, toque, item === proxima);
@@ -203,9 +206,9 @@ function caixaDinheiro(onde, rotulo, valor, cor) {
 function blocoDinheiro(widget, dados, emLinhas) {
   const d = dados.money;
   const itens = [
-    ["PAGAR HOJE", d.pay_today.count ? d.pay_today.text : "nada", d.pay_today.count ? COR.vermelho : COR.suave],
-    ["PAGAR 7 DIAS", d.pay_week.count ? d.pay_week.text : "nada", COR.texto],
-    ["RECEBER 7 DIAS", d.receive_week.count ? d.receive_week.text : "nada", d.receive_week.count ? COR.verde : COR.suave],
+    [t("PAGAR HOJE", "PAY TODAY"), d.pay_today.count ? d.pay_today.text : t("nada", "nothing"), d.pay_today.count ? COR.vermelho : COR.suave],
+    [t("PAGAR 7 DIAS", "PAY, 7 DAYS"), d.pay_week.count ? d.pay_week.text : t("nada", "nothing"), COR.texto],
+    [t("RECEBER 7 DIAS", "RECEIVE, 7 DAYS"), d.receive_week.count ? d.receive_week.text : t("nada", "nothing"), d.receive_week.count ? COR.verde : COR.suave],
   ];
   if (emLinhas) {
     itens.forEach(([rotulo, valor, cor], i) => {
@@ -244,21 +247,21 @@ function numeroDoDia(onde, dados, tamanho) {
 
 function pequeno(widget, dados) {
   if (MODO === "reunioes") {
-    cabecalho(widget, dados, "REUNIÕES");
+    cabecalho(widget, dados, t("REUNIÕES", "MEETINGS"));
     blocoReunioes(widget, dados, 4, false);
     return widget.addSpacer();
   }
   if (MODO === "financeiro") {
-    cabecalho(widget, dados, "DINHEIRO");
+    cabecalho(widget, dados, t("DINHEIRO", "MONEY"));
     blocoDinheiro(widget, dados, true);
     return widget.addSpacer();
   }
   if (MODO === "tarefas") {
-    cabecalho(widget, dados, "TAREFAS");
+    cabecalho(widget, dados, t("TAREFAS", "TASKS"));
     blocoTarefas(widget, dados, 4, false);
     return widget.addSpacer();
   }
-  cabecalho(widget, dados, "HOJE " + dados.label);
+  cabecalho(widget, dados, t("HOJE ", "TODAY ") + dados.label);
   numeroDoDia(widget, dados, 38);
   widget.addSpacer();
   const reuniao = proximaReuniao(dados);
@@ -272,21 +275,21 @@ function pequeno(widget, dados) {
 
 function medio(widget, dados) {
   if (MODO === "tarefas") {
-    cabecalho(widget, dados, "TAREFAS · " + resumoTarefas(dados).toUpperCase());
+    cabecalho(widget, dados, t("TAREFAS · ", "TASKS · ") + resumoTarefas(dados).toUpperCase());
     blocoTarefas(widget, dados, 4, true);
     return widget.addSpacer();
   }
   if (MODO === "reunioes") {
-    cabecalho(widget, dados, "REUNIÕES DE HOJE");
+    cabecalho(widget, dados, t("REUNIÕES DE HOJE", "TODAY'S MEETINGS"));
     blocoReunioes(widget, dados, 4, true);
     return widget.addSpacer();
   }
   if (MODO === "financeiro") {
-    cabecalho(widget, dados, "DINHEIRO");
+    cabecalho(widget, dados, t("DINHEIRO", "MONEY"));
     blocoDinheiro(widget, dados, false);
     return widget.addSpacer();
   }
-  cabecalho(widget, dados, "HOJE " + dados.label);
+  cabecalho(widget, dados, t("HOJE ", "TODAY ") + dados.label);
   const corpo = widget.addStack();
   corpo.layoutHorizontally();
   corpo.topAlignContent();
@@ -303,21 +306,21 @@ function medio(widget, dados) {
 
 function grande(widget, dados) {
   if (MODO === "tarefas") {
-    cabecalho(widget, dados, "TAREFAS · " + resumoTarefas(dados).toUpperCase());
+    cabecalho(widget, dados, t("TAREFAS · ", "TASKS · ") + resumoTarefas(dados).toUpperCase());
     blocoTarefas(widget, dados, 8, true);
     return widget.addSpacer();
   }
   if (MODO === "reunioes") {
-    cabecalho(widget, dados, "REUNIÕES DE HOJE");
+    cabecalho(widget, dados, t("REUNIÕES DE HOJE", "TODAY'S MEETINGS"));
     blocoReunioes(widget, dados, 10, true);
     return widget.addSpacer();
   }
   if (MODO === "financeiro") {
-    cabecalho(widget, dados, "DINHEIRO");
+    cabecalho(widget, dados, t("DINHEIRO", "MONEY"));
     blocoDinheiro(widget, dados, true);
     return widget.addSpacer();
   }
-  cabecalho(widget, dados, "HOJE " + dados.label + " · " + resumoTarefas(dados).toUpperCase());
+  cabecalho(widget, dados, t("HOJE ", "TODAY ") + dados.label + " · " + resumoTarefas(dados).toUpperCase());
   blocoTarefas(widget, dados, 5, true);
   divisor(widget);
   blocoReunioes(widget, dados, 3, true);
@@ -329,7 +332,7 @@ function bloqueio(widget, dados, tamanho) {
   const reuniao = proximaReuniao(dados);
   const total = dados.tasks.today + dados.tasks.late;
   if (tamanho === "accessoryInline") {
-    const partes = [plural(total, "tarefa", "tarefas")];
+    const partes = [plural(total, t("tarefa", "task"), t("tarefas", "tasks"))];
     if (reuniao) partes.push((reuniao.time ? reuniao.time + " " : "") + reuniao.title);
     return texto(widget, partes.join(" · "), 12);
   }
@@ -338,13 +341,13 @@ function bloqueio(widget, dados, tamanho) {
     centro.centerAlignContent();
     const numero = texto(centro, total, 22, null, "numero");
     numero.centerAlignText();
-    const rotulo = texto(centro, dados.tasks.late ? "atras." : "hoje", 9);
+    const rotulo = texto(centro, dados.tasks.late ? t("atras.", "overdue") : t("hoje", "today"), 9);
     rotulo.centerAlignText();
     return null;
   }
   texto(widget, resumoTarefas(dados), 13, null, "forte");
   if (reuniao) texto(widget, (reuniao.time ? reuniao.time + " " : "") + reuniao.title, 12);
-  if (dados.money.pay_today.count) texto(widget, "Pagar " + dados.money.pay_today.text, 12);
+  if (dados.money.pay_today.count) texto(widget, t("Pagar ", "Pay ") + dados.money.pay_today.text, 12);
   return null;
 }
 
@@ -392,9 +395,9 @@ if (config.runsInWidget || config.runsInAccessoryWidget) {
   // Aberto dentro do Scriptable: escolhe um tamanho para ver como fica.
   const pergunta = new Alert();
   pergunta.title = "Tzolkin Gestão";
-  pergunta.message = "Qual tamanho você quer ver?";
-  for (const nome of ["Pequeno", "Médio", "Grande"]) pergunta.addAction(nome);
-  pergunta.addCancelAction("Fechar");
+  pergunta.message = t("Qual tamanho você quer ver?", "Which size do you want to see?");
+  for (const nome of [t("Pequeno", "Small"), t("Médio", "Medium"), t("Grande", "Large")]) pergunta.addAction(nome);
+  pergunta.addCancelAction(t("Fechar", "Close"));
   const escolha = await pergunta.presentSheet();
   if (escolha === 0) await (await montar("small")).presentSmall();
   if (escolha === 1) await (await montar("medium")).presentMedium();

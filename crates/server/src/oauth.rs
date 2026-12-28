@@ -157,20 +157,24 @@ pub struct AuthorizeParams {
 /// Por que o pedido não segue.
 #[derive(Debug, PartialEq)]
 enum Refusal {
-    /// Cliente ou retorno inválido: mostra o erro aqui, nunca redireciona.
-    Page(&'static str),
+    /// Cliente ou retorno inválido: mostra o erro aqui (português, inglês), nunca redireciona.
+    Page((&'static str, &'static str)),
     /// O resto volta ao cliente, no endereço de retorno (RFC 6749, 4.1.2.1).
     Back(&'static str, &'static str),
 }
 
 fn check(params: &AuthorizeParams, client: Option<&Client>) -> Result<(), Refusal> {
     let Some(client) = client else {
-        return Err(Refusal::Page("Cliente OAuth desconhecido ou revogado."));
+        return Err(Refusal::Page((
+            "Cliente OAuth desconhecido ou revogado.",
+            "Unknown or revoked OAuth client.",
+        )));
     };
     if !client.redirects.contains(&params.redirect_uri) {
-        return Err(Refusal::Page(
+        return Err(Refusal::Page((
             "Endereço de retorno não autorizado para este cliente.",
-        ));
+            "Return address not authorized for this client.",
+        )));
     }
     if params.response_type != "code" {
         return Err(Refusal::Back(
@@ -222,11 +226,16 @@ pub async fn authorize(
     headers: HeaderMap,
     query: Result<Query<AuthorizeParams>, QueryRejection>,
 ) -> Response {
+    let lang = Lang::of(&headers);
     let Ok(Query(params)) = query else {
         return page(
+            lang,
             StatusCode::BAD_REQUEST,
-            "Erro",
-            &message("Pedido de autorização inválido."),
+            lang.pick("Erro", "Error"),
+            &message(lang.pick(
+                "Pedido de autorização inválido.",
+                "Invalid authorization request.",
+            )),
             None,
         );
     };
@@ -235,12 +244,12 @@ pub async fn authorize(
         Err(error) => return ApiError::from(error).into_response(),
     };
     if let Err(refusal) = check(&params, client.as_ref()) {
-        return refuse(refusal, &params, &state.public_url);
+        return refuse(lang, refusal, &params, &state.public_url);
     }
     let client = client.expect("conferido em check");
     match approver(&headers, &state.db).await {
-        Ok(Some(device)) => consent(&client, &params, &device),
-        Ok(None) => not_paired(&state.public_url),
+        Ok(Some(device)) => consent(lang, &client, &params, &device),
+        Ok(None) => not_paired(lang, &state.public_url),
         Err(error) => error.into_response(),
     }
 }
@@ -251,20 +260,23 @@ pub async fn approve(
     headers: HeaderMap,
     form: Result<Form<AuthorizeParams>, FormRejection>,
 ) -> Response {
+    let lang = Lang::of(&headers);
     let Ok(Form(params)) = form else {
         return page(
+            lang,
             StatusCode::BAD_REQUEST,
-            "Erro",
-            &message("Formulário inválido."),
+            lang.pick("Erro", "Error"),
+            &message(lang.pick("Formulário inválido.", "Invalid form.")),
             None,
         );
     };
     // O cookie já não vai em POST de outro site (SameSite); esta é a segunda trava.
     if crate::proxy::cross_site(&headers) {
         return page(
+            lang,
             StatusCode::FORBIDDEN,
-            "Erro",
-            &message("Pedido de outra origem."),
+            lang.pick("Erro", "Error"),
+            &message(lang.pick("Pedido de outra origem.", "Request from another origin.")),
             None,
         );
     }
@@ -273,11 +285,11 @@ pub async fn approve(
         Err(error) => return ApiError::from(error).into_response(),
     };
     if let Err(refusal) = check(&params, client.as_ref()) {
-        return refuse(refusal, &params, &state.public_url);
+        return refuse(lang, refusal, &params, &state.public_url);
     }
     let device = match approver(&headers, &state.db).await {
         Ok(Some(device)) => device,
-        Ok(None) => return not_paired(&state.public_url),
+        Ok(None) => return not_paired(lang, &state.public_url),
         Err(error) => return error.into_response(),
     };
     if params.decision != "aprovar" {
@@ -330,9 +342,15 @@ async fn issue_code(
     Ok(code)
 }
 
-fn refuse(refusal: Refusal, params: &AuthorizeParams, base: &str) -> Response {
+fn refuse(lang: Lang, refusal: Refusal, params: &AuthorizeParams, base: &str) -> Response {
     match refusal {
-        Refusal::Page(text) => page(StatusCode::BAD_REQUEST, "Erro", &message(text), None),
+        Refusal::Page(text) => page(
+            lang,
+            StatusCode::BAD_REQUEST,
+            lang.pick("Erro", "Error"),
+            &message(lang.pick(text.0, text.1)),
+            None,
+        ),
         Refusal::Back(error, description) => back(
             params,
             &[("error", error), ("error_description", description)],
@@ -403,18 +421,53 @@ fn origin_of(uri: &str) -> Option<&str> {
     (end > start).then(|| &uri[..end])
 }
 
+/// O idioma das telas daqui, pelo que o navegador pede. Sem o cabeçalho, português.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Lang {
+    Pt,
+    En,
+}
+
+impl Lang {
+    fn of(headers: &HeaderMap) -> Self {
+        let wanted = headers
+            .get(header::ACCEPT_LANGUAGE)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("pt");
+        if wanted.trim().to_ascii_lowercase().starts_with("pt") {
+            Lang::Pt
+        } else {
+            Lang::En
+        }
+    }
+
+    fn pick<'a>(self, pt: &'a str, en: &'a str) -> &'a str {
+        match self {
+            Lang::Pt => pt,
+            Lang::En => en,
+        }
+    }
+}
+
 fn message(text: &str) -> String {
     format!("<p>{}</p>", escape(text))
 }
 
 /// Página sem script. `form_to`: a origem para onde o formulário pode levar (o
 /// navegador aplica `form-action` também ao redirecionamento que vem depois).
-fn page(status: StatusCode, title: &str, body: &str, form_to: Option<&str>) -> Response {
+fn page(
+    lang: Lang,
+    status: StatusCode,
+    title: &str,
+    body: &str,
+    form_to: Option<&str>,
+) -> Response {
     let html = format!(
-        "<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\">\
+        "<!doctype html><html lang=\"{code}\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
          <title>{title} · Tzolkin Gestão</title><style>{STYLE}</style></head>\
          <body><main><h1>{title}</h1>{body}</main></body></html>",
+        code = lang.pick("pt-BR", "en"),
         title = escape(title),
     );
     let csp = format!(
@@ -456,7 +509,7 @@ button{flex:1;padding:10px;border-radius:8px;border:1px solid #3a3733;background
 color:inherit;font:inherit;cursor:pointer}button[value=aprovar]{background:#c96442;\
 border-color:#c96442;color:#fff}a{color:#e08a6a}";
 
-fn consent(client: &Client, params: &AuthorizeParams, device: &Device) -> Response {
+fn consent(lang: Lang, client: &Client, params: &AuthorizeParams, device: &Device) -> Response {
     let write = params.scope.split_whitespace().any(|s| s == "gravacao");
     let hidden: String = [
         ("response_type", &params.response_type),
@@ -475,44 +528,70 @@ fn consent(client: &Client, params: &AuthorizeParams, device: &Device) -> Respon
     })
     .collect();
     let checked = |yes: bool| if yes { " checked" } else { "" };
-    let body = format!(
-        "<p><strong>{client}</strong> quer acessar o Tzolkin Gestão pelo conector.</p>\
-         <p><small>Ele só usa o MCP do computador: lê projetos, tarefas, financeiro, \
-         reuniões e notas. Não abre o navegador, a tela nem as sessões do PC.</small></p>\
-         <form method=\"post\" action=\"/oauth/authorize\">{hidden}\
-         <fieldset><label><input type=\"radio\" name=\"escopo\" value=\"leitura\"{read}> \
-         Só leitura</label><label><input type=\"radio\" name=\"escopo\" value=\"gravacao\"{write}> \
-         Leitura e gravação<br><small>Gravar ainda depende da chave no PC \
-         (GESTAO_CONNECTOR_WRITE).</small></label></fieldset>\
-         <div class=\"acoes\"><button name=\"decision\" value=\"recusar\">Recusar</button>\
-         <button name=\"decision\" value=\"aprovar\">Aprovar</button></div></form>\
-         <p><small>Aprovando por: {device}. O acesso aparece na lista de aparelhos, \
-         onde dá para revogar.</small></p>",
-        client = escape(&client.name),
-        read = checked(!write),
-        write = checked(write),
-        device = escape(&device.name),
-    );
+    let text = lang
+        .pick(CONSENT_PT, CONSENT_EN)
+        .replace("{read}", checked(!write))
+        .replace("{write}", checked(write))
+        .replacen("{device}", &escape(&device.name), 1)
+        .replacen("{client}", &escape(&client.name), 1)
+        // Por último: vem do pedido (`state`), e um marcador escrito nele não pode ser trocado.
+        .replacen("{hidden}", &hidden, 1);
     page(
+        lang,
         StatusCode::OK,
-        "Ligar o conector",
-        &body,
+        lang.pick("Ligar o conector", "Connect the connector"),
+        &text,
         origin_of(&params.redirect_uri),
     )
 }
 
-fn not_paired(base: &str) -> Response {
-    let body = format!(
-        "<p>Este navegador ainda não está ligado ao Tzolkin Gestão, e só um aparelho \
-         pareado pode aprovar o conector.</p>\
-         <p>Gere um código de pareamento no celular ou no PC, abra \
-         <a href=\"{base}/_m/\" target=\"_blank\" rel=\"noopener\">{base}/_m/</a> neste \
-         navegador, digite o código e depois recarregue esta página.</p>",
-        base = escape(base),
-    );
+const CONSENT_PT: &str =
+    "<p><strong>{client}</strong> quer acessar o Tzolkin Gestão pelo conector.</p>\
+     <p><small>Ele só usa o MCP do computador: lê projetos, tarefas, financeiro, \
+     reuniões e notas. Não abre o navegador, a tela nem as sessões do PC.</small></p>\
+     <form method=\"post\" action=\"/oauth/authorize\">{hidden}\
+     <fieldset><label><input type=\"radio\" name=\"escopo\" value=\"leitura\"{read}> \
+     Só leitura</label><label><input type=\"radio\" name=\"escopo\" value=\"gravacao\"{write}> \
+     Leitura e gravação<br><small>Gravar ainda depende da chave no PC \
+     (GESTAO_CONNECTOR_WRITE).</small></label></fieldset>\
+     <div class=\"acoes\"><button name=\"decision\" value=\"recusar\">Recusar</button>\
+     <button name=\"decision\" value=\"aprovar\">Aprovar</button></div></form>\
+     <p><small>Aprovando por: {device}. O acesso aparece na lista de aparelhos, \
+     onde dá para revogar.</small></p>";
+
+const CONSENT_EN: &str =
+    "<p><strong>{client}</strong> wants to access Tzolkin Gestão through the connector.</p>\
+     <p><small>It only uses the computer's MCP: it reads projects, tasks, finance, \
+     meetings and notes. It can't open the PC's browser, screen or sessions.</small></p>\
+     <form method=\"post\" action=\"/oauth/authorize\">{hidden}\
+     <fieldset><label><input type=\"radio\" name=\"escopo\" value=\"leitura\"{read}> \
+     Read only</label><label><input type=\"radio\" name=\"escopo\" value=\"gravacao\"{write}> \
+     Read and write<br><small>Writing also depends on the setting on the PC \
+     (GESTAO_CONNECTOR_WRITE).</small></label></fieldset>\
+     <div class=\"acoes\"><button name=\"decision\" value=\"recusar\">Decline</button>\
+     <button name=\"decision\" value=\"aprovar\">Approve</button></div></form>\
+     <p><small>Approving as: {device}. The access shows up in the list of devices, \
+     where you can revoke it.</small></p>";
+
+fn not_paired(lang: Lang, base: &str) -> Response {
+    let body = lang
+        .pick(
+            "<p>Este navegador ainda não está ligado ao Tzolkin Gestão, e só um aparelho \
+             pareado pode aprovar o conector.</p>\
+             <p>Gere um código de pareamento no celular ou no PC, abra \
+             <a href=\"{base}/_m/\" target=\"_blank\" rel=\"noopener\">{base}/_m/</a> neste \
+             navegador, digite o código e depois recarregue esta página.</p>",
+            "<p>This browser isn't connected to Tzolkin Gestão yet, and only a paired \
+             device can approve the connector.</p>\
+             <p>Generate a pairing code on the phone or the PC, open \
+             <a href=\"{base}/_m/\" target=\"_blank\" rel=\"noopener\">{base}/_m/</a> in this \
+             browser, type the code, then reload this page.</p>",
+        )
+        .replace("{base}", &escape(base));
     page(
+        lang,
         StatusCode::UNAUTHORIZED,
-        "Parear este navegador",
+        lang.pick("Parear este navegador", "Pair this browser"),
         &body,
         None,
     )
@@ -810,6 +889,25 @@ pub async fn revoke(
 mod tests {
     use super::*;
 
+    #[test]
+    fn idioma_da_tela_segue_o_navegador() {
+        let of = |value: &'static str| {
+            let mut headers = HeaderMap::new();
+            headers.insert(header::ACCEPT_LANGUAGE, HeaderValue::from_static(value));
+            Lang::of(&headers)
+        };
+        assert_eq!(of("pt-BR,pt;q=0.9,en;q=0.8"), Lang::Pt);
+        assert_eq!(of("en-US,en;q=0.9"), Lang::En);
+        assert_eq!(of("de"), Lang::En);
+        assert_eq!(Lang::of(&HeaderMap::new()), Lang::Pt);
+        for mark in ["{client}", "{device}", "{hidden}", "{read}", "{write}"] {
+            assert!(
+                CONSENT_PT.contains(mark) && CONSENT_EN.contains(mark),
+                "{mark}"
+            );
+        }
+    }
+
     fn client() -> Client {
         Client {
             id: "tzgc_1".into(),
@@ -916,7 +1014,7 @@ mod tests {
             host: false,
             connector: None,
         };
-        let response = consent(&client(), &p, &device);
+        let response = consent(Lang::Pt, &client(), &p, &device);
         let csp = response.headers()[header::CONTENT_SECURITY_POLICY]
             .to_str()
             .unwrap();

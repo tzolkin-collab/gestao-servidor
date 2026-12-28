@@ -339,3 +339,12 @@ progress::-moz-progress-bar { background: var(--text); }
   .sheet, .drawer, .backdrop, .toast { animation: none; }
   .spin svg, .dots i { animation-duration: 3s; }
 }
+
+/* Configurações: a linha inteira é o alvo do toque. */
+.choice { cursor: pointer; }
+.choice input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.row > .ico svg { display: block; width: 20px; height: 20px; color: var(--text-2); }
+
+/* A troca de idioma na entrada, discreta no fim. */
+.lang { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; margin-top: auto; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+.lang svg { display: block; width: 21px; height: 21px; }

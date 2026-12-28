@@ -1,5 +1,7 @@
 # Tzolkin Gestão — núcleo em Rust
 
+[English](README.en.md)
+
 Servidor em nuvem do Tzolkin Gestão. Guarda os dados compartilhados entre os
 aparelhos (PC, site, celular) num MySQL e faz a sincronização com o app local,
 que continua funcionando sem internet.

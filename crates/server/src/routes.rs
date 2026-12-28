@@ -25,7 +25,9 @@ use crate::error::{ApiError, ApiResult};
 use crate::relay::Head;
 use crate::schema::{self, Table};
 use crate::sync::{self, IncomingChange, PullResult, PushResult};
-use crate::{ai, auth, hooks, notes, oauth, pair, proxy, push, values, wake, widget, AppState};
+use crate::{
+    ai, alexa, auth, hooks, notes, oauth, pair, proxy, push, values, wake, widget, AppState,
+};
 
 pub fn router(state: AppState, web: &FsPath) -> Router {
     Router::new()
@@ -56,6 +58,10 @@ pub fn router(state: AppState, web: &FsPath) -> Router {
         .route("/api/v1/pc/wake", get(wake::status).post(wake::wake))
         .route("/api/v1/pc/wake/key", post(wake::put_key))
         .route("/api/v1/pc/wake/key/forget", post(wake::forget_key))
+        // A skill própria da Alexa (alexa.rs): o PC configura, o Lambda repassa os pedidos.
+        .route("/api/v1/pc/alexa", post(alexa::put))
+        .route("/api/v1/pc/alexa/forget", post(alexa::forget))
+        .route("/api/v1/alexa", post(alexa::directive))
         // Webhooks de entrada (hooks.rs): a porta é pública, o PC busca o que chegou.
         .route(
             "/w/{token}",
@@ -118,22 +124,30 @@ fn site(dir: &FsPath) -> Router {
 /// O service worker do site: recebe os avisos (push.rs) e mostra na tela do
 /// aparelho. Não intercepta pedidos nem guarda páginas: o app continua vindo da
 /// rede. A primeira versão do site guardava páginas; o `activate` apaga o que
-/// sobrou dela.
-const WORKER: &str = r#"self.addEventListener('install', () => self.skipWaiting());
+/// sobrou dela, menos o idioma escolhido, que o site deixa em `tzg-idioma` (web/idioma.js).
+const WORKER: &str = r#"importScripts('/_m/aviso-idioma.js');
+const idioma = async () => {
+  try {
+    const saved = await caches.match('/_m/idioma', { cacheName: 'tzg-idioma' });
+    if (saved) return await saved.text();
+  } catch (error) { /* sem a escolha gravada, vale o idioma do aparelho */ }
+  return (self.navigator.language || 'pt').toLowerCase().startsWith('pt') ? 'pt' : 'en';
+};
+self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(
-  caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+  caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== 'tzg-idioma').map((key) => caches.delete(key))))
     .then(() => self.clients.claim())));
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (error) { data = {}; }
   // O iPhone cancela a inscrição de quem recebe um push e não mostra nada.
-  event.waitUntil(self.registration.showNotification(data.title || 'Tzolkin Gestão', {
-    body: data.body || '',
+  event.waitUntil(idioma().then((lang) => (lang === 'en' ? self.avisoEmIngles : (text) => text || '')).then((say) => self.registration.showNotification(say(data.title) || 'Tzolkin Gestão', {
+    body: say(data.body),
     tag: data.tag || undefined,
     icon: '/_m/icons/icon-192.png',
     badge: '/_m/icons/icon-192.png',
     data: { url: typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/' },
-  }));
+  })));
 });
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();

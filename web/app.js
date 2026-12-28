@@ -4,6 +4,8 @@
 // coleções vêm de /api/v1/c/<slug> e são gravadas pelo caminho da sincronização
 // (/api/v1/sync/push), com o registro inteiro.
 
+import { lang, locale, server, setLang, t } from "./idioma.js";
+
 const SLUGS = ["tarefas", "lancamentos", "projetos", "metas", "reunioes", "contatos"];
 const TOKEN = "tzg.token";
 const CACHE = "tzg.dados";
@@ -12,15 +14,15 @@ const SOURCE = "https://github.com/tzolkin-collab/gestao-servidor";
 
 // Opções iguais às do app do PC (domain/collections.py).
 const OPTIONS = {
-  task_status: [["a_fazer", "A fazer", "gray"], ["em_andamento", "Em andamento", "blue"], ["concluida", "Concluída", "green"]],
-  priority: [["alta", "Alta", "red"], ["media", "Média", "yellow"], ["baixa", "Baixa", "gray"]],
-  assignee: [["eu", "Eu", "blue"], ["equipe", "Equipe", "purple"]],
-  kind: [["receita", "Receita", "green"], ["despesa", "Despesa", "red"]],
-  pay_status: [["pendente", "Pendente", "yellow"], ["pago", "Pago", "green"]],
-  category: [["projeto", "Projeto", "blue"], ["infraestrutura", "Infraestrutura", "purple"], ["ferramentas", "Ferramentas", "orange"], ["impostos", "Impostos", "brown"], ["contabilidade", "Contabilidade", "yellow"], ["pessoal", "Pessoal", "pink"], ["outros", "Outros", "gray"]],
-  project_status: [["proposta", "Proposta", "gray"], ["ativo", "Ativo", "blue"], ["pausado", "Pausado", "yellow"], ["concluido", "Concluído", "green"]],
-  goal_status: [["nao_iniciada", "Não iniciada", "gray"], ["em_andamento", "Em andamento", "blue"], ["pausada", "Pausada", "yellow"], ["concluida", "Concluída", "green"]],
-  meeting_status: [["agendada", "Agendada", "blue"], ["realizada", "Realizada", "green"], ["cancelada", "Cancelada", "gray"]],
+  task_status: [["a_fazer", t("A fazer"), "gray"], ["em_andamento", t("Em andamento"), "blue"], ["concluida", t("Concluída"), "green"]],
+  priority: [["alta", t("Alta"), "red"], ["media", t("Média"), "yellow"], ["baixa", t("Baixa"), "gray"]],
+  assignee: [["eu", t("Eu"), "blue"], ["equipe", t("Equipe"), "purple"]],
+  kind: [["receita", t("Receita"), "green"], ["despesa", t("Despesa"), "red"]],
+  pay_status: [["pendente", t("Pendente"), "yellow"], ["pago", t("Pago"), "green"]],
+  category: [["projeto", t("Projeto"), "blue"], ["infraestrutura", t("Infraestrutura"), "purple"], ["ferramentas", t("Ferramentas"), "orange"], ["impostos", t("Impostos"), "brown"], ["contabilidade", t("Contabilidade"), "yellow"], ["pessoal", t("Pessoal"), "pink"], ["outros", t("Outros"), "gray"]],
+  project_status: [["proposta", t("Proposta"), "gray"], ["ativo", t("Ativo"), "blue"], ["pausado", t("Pausado"), "yellow"], ["concluido", t("Concluído"), "green"]],
+  goal_status: [["nao_iniciada", t("Não iniciada"), "gray"], ["em_andamento", t("Em andamento"), "blue"], ["pausada", t("Pausada"), "yellow"], ["concluida", t("Concluída"), "green"]],
+  meeting_status: [["agendada", t("Agendada"), "blue"], ["realizada", t("Realizada"), "green"], ["cancelada", t("Cancelada"), "gray"]],
 };
 
 const ICONS = {
@@ -49,6 +51,8 @@ const ICONS = {
   people: '<circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 5.500a3.500 3.500 0 0 1 0 6.500M18 14.500a6.500 6.500 0 0 1 3.500 5.500"/>',
   grid: '<rect x="3.500" y="3.500" width="7" height="7" rx="1.500"/><rect x="13.500" y="3.500" width="7" height="7" rx="1.500"/><rect x="3.500" y="13.500" width="17" height="7" rx="1.500"/>',
   bell: '<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15z"/><path d="M10 20.500a2 2 0 0 0 4 0"/>',
+  globe: '<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c3 2.500 3 14.500 0 17M12 3.500c-3 2.500-3 14.500 0 17"/>',
+  gear: '<path d="M4 7.500h9M19 7.500h1M4 16.500h1M11 16.500h9"/><circle cx="16" cy="7.500" r="2.500"/><circle cx="8" cy="16.500" r="2.500"/>',
   phone: '<rect x="6.500" y="2.500" width="11" height="19" rx="2.500"/><path d="M11 18.500h2"/>',
 };
 
@@ -76,18 +80,18 @@ const pad = (n) => String(n).padStart(2, "0");
 const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const today = () => isoDate(new Date());
 const parseDate = (iso) => new Date(`${iso}T12:00:00`);
-const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const money = new Intl.NumberFormat(locale, { style: "currency", currency: "BRL" });
 const brl = (cents) => money.format((cents || 0) / 100);
-const dayMonth = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
-const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short" });
-const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+const dayMonth = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
+const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
+const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" });
 
 function shortDate(iso) {
   if (!iso) return "";
   const days = Math.round((parseDate(iso) - parseDate(today())) / 86400000);
-  if (days === 0) return "Hoje";
-  if (days === 1) return "Amanhã";
-  if (days === -1) return "Ontem";
+  if (days === 0) return t("Hoje");
+  if (days === 1) return t("Amanhã");
+  if (days === -1) return t("Ontem");
   const text = dayMonth.format(parseDate(iso)).replace(".", "");
   if (days > 1 && days < 7) return `${weekday.format(parseDate(iso)).replace(".", "")}, ${text}`;
   return iso.slice(0, 4) === today().slice(0, 4) ? text : `${text} ${iso.slice(0, 4)}`;
@@ -96,17 +100,19 @@ function shortDate(iso) {
 function ago(iso) {
   const minutes = Math.round((Date.now() - new Date(iso)) / 60000);
   if (!Number.isFinite(minutes)) return "";
-  if (minutes < 1) return "agora";
-  if (minutes < 60) return `há ${minutes} min`;
-  if (minutes < 60 * 24) return `há ${Math.round(minutes / 60)} h`;
+  if (minutes < 1) return t("agora");
+  if (minutes < 60) return t`há ${minutes} min`;
+  if (minutes < 60 * 24) return t`há ${Math.round(minutes / 60)} h`;
   const days = Math.round(minutes / 1440);
-  return days === 1 ? "ontem" : `há ${days} dias`;
+  return days === 1 ? t("ontem") : t`há ${days} dias`;
 }
 
 /** "1.234,56", "1234.56" e "1234" viram centavos; vazio ou inválido, null. */
 function parseMoney(text) {
   let clean = String(text).replace(/[^0-9.,]/g, "");
   if (!clean) return null;
+  // Em inglês a vírgula separa milhares, a não ser que só ela apareça antes dos centavos ("12,50").
+  if (lang === "en" && !/^\d+,\d{1,2}$/.test(clean)) clean = clean.replace(/,/g, "");
   if (clean.includes(",")) clean = clean.replace(/[.]/g, "").replace(",", ".");
   const value = Number(clean);
   return Number.isFinite(value) ? Math.round(value * 100) : null;
@@ -153,11 +159,11 @@ async function api(path, options = {}) {
   const response = await fetch(path, { ...options, headers });
   if (response.status === 401) {
     signOut();
-    throw new Error("Este aparelho foi desconectado.");
+    throw new Error(t("Este aparelho foi desconectado."));
   }
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error = new Error(body.detail || `Erro ${response.status}.`);
+    const error = new Error(server(body.detail) || t`Erro ${response.status}.`);
     error.status = response.status;
     throw error;
   }
@@ -205,7 +211,7 @@ async function wakePc() {
     clearInterval(wakeTimer);
     wakeTimer = setInterval(watchWake, 5000);
   } catch (error) {
-    toast(error instanceof TypeError ? "Sem conexão com a nuvem." : error.message);
+    toast(error instanceof TypeError ? t("Sem conexão com a nuvem.") : error.message);
   } finally {
     wake.sending = false;
     if (!document.querySelector(".sheet")) render();
@@ -222,22 +228,22 @@ function watchWake() {
 
 function pcBanner() {
   const wake = state.wake;
-  const text = wake.since ? "Ligando o PC. Costuma levar de 1 a 2 minutos; o app completo abre sozinho quando ele responder."
-    : wake.late ? "O PC não respondeu em 4 minutos. Veja se a Echo está na internet e se o PC está na tomada."
-    : "O computador está desligado: aqui ficam só IA, tarefas, financeiro e projetos."
-      + (wake.ready === false ? " Para ligar o PC daqui, configure em Integrações → Ambientes, quando ele estiver ligado." : "");
+  const text = wake.since ? t("Ligando o PC. Costuma levar de 1 a 2 minutos; o app completo abre sozinho quando ele responder.")
+    : wake.late ? t("O PC não respondeu em 4 minutos. Veja se a Echo está na internet e se o PC está na tomada.")
+    : t("O computador está desligado: aqui ficam só IA, tarefas, financeiro e projetos.")
+      + (wake.ready === false ? t(" Para ligar o PC daqui, configure em Integrações → Ambientes, quando ele estiver ligado.") : "");
   return el("div", { class: "banner", role: "status" }, el("p", {}, text),
     wake.ready && !wake.since && el("button", { class: "pill-btn light", type: "button", disabled: wake.sending, onclick: wakePc },
-      wake.sending ? "Pedindo…" : wake.late ? "Tentar de novo" : "Ligar o PC"));
+      wake.sending ? t("Pedindo…") : wake.late ? t("Tentar de novo") : t("Ligar o PC")));
 }
 
 /** O botão do computador na barra: vale em qualquer tela, até dentro da conversa. */
 function pcButton() {
   const wake = state.wake;
   if (state.pcOnline) return openFullApp();
-  if (wake.since) return toast("O PC está ligando. O app completo abre sozinho.");
-  if (!wake.ready) return toast("O computador está desligado. Abra o Tzolkin Gestão no PC.");
-  if (confirm("Ligar o computador agora?")) wakePc();
+  if (wake.since) return toast(t("O PC está ligando. O app completo abre sozinho."));
+  if (!wake.ready) return toast(t("O computador está desligado. Abra o Tzolkin Gestão no PC."));
+  if (confirm(t("Ligar o computador agora?"))) wakePc();
 }
 
 function readCache() {
@@ -299,9 +305,9 @@ async function save(slug, record, op) {
       method: "POST",
       body: JSON.stringify({ changes: [{ entity: slug, entity_id: next.id, op, payload: next }] }),
     });
-    if (result.errors.length) throw new Error(result.errors[0].message);
+    if (result.errors.length) throw new Error(server(result.errors[0].message));
     if (result.stale.length) {
-      toast("Esse registro mudou em outro aparelho. Atualizei a lista.");
+      toast(t("Esse registro mudou em outro aparelho. Atualizei a lista."));
       await load();
       return false;
     }
@@ -313,7 +319,7 @@ async function save(slug, record, op) {
     else if (before) list.push(before);
     else if (at >= 0) list.splice(at, 1);
     render();
-    toast(navigator.onLine ? `Não gravou: ${error.message}` : "Sem internet: a mudança não foi gravada.");
+    toast(navigator.onLine ? t`Não gravou: ${error.message}` : t("Sem internet: a mudança não foi gravada."));
     return false;
   }
 }
@@ -375,7 +381,7 @@ async function ask(chat, text) {
     // A pergunta pode ter chegado mesmo sem a resposta voltar: relê o que ficou.
     if (chat) delete ai.open[chat];
     ai.chats = null;
-    toast(error instanceof TypeError ? "Sem conexão com o servidor." : error.message);
+    toast(error instanceof TypeError ? t("Sem conexão com o servidor.") : error.message);
     render();
   }
 }
@@ -413,18 +419,18 @@ function select(options, value, empty) {
 /** Folha de formulário. `onSave(valores)` devolve o problema, ou nada se gravou. */
 function openSheet({ title, fields, onSave, onDelete }) {
   closeOverlay();
-  const submit = el("button", { type: "submit", class: "pill-btn light" }, "Salvar");
+  const submit = el("button", { type: "submit", class: "pill-btn light" }, t("Salvar"));
   const form = el("form", { class: "sheet", role: "dialog", "aria-label": title, novalidate: true },
     el("div", { class: "sheet-head" },
-      el("button", { type: "button", class: "orb small", icon: "close", "aria-label": "Cancelar", onclick: closeOverlay }),
+      el("button", { type: "button", class: "orb small", icon: "close", "aria-label": t("Cancelar"), onclick: closeOverlay }),
       el("h2", {}, title),
       submit),
     el("div", { class: "sheet-body" },
       fields,
       onDelete && el("div", { class: "danger-zone" },
         el("button", { type: "button", class: "text-btn danger", onclick: () => {
-          if (confirm("Excluir? Dá para recuperar na lixeira do app no PC.")) { closeOverlay(); onDelete(); }
-        } }, "Excluir"))));
+          if (confirm(t("Excluir? Dá para recuperar na lixeira do app no PC."))) { closeOverlay(); onDelete(); }
+        } }, t("Excluir")))));
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(form));
@@ -443,7 +449,7 @@ function openSheet({ title, fields, onSave, onDelete }) {
 }
 
 const projectOptions = () =>
-  [...state.data.projetos].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).map((p) => [p.id, p.name || "Sem nome"]);
+  [...state.data.projetos].sort((a, b) => a.name.localeCompare(b.name, locale)).map((p) => [p.id, p.name || t("Sem nome")]);
 const projectName = (id) => state.data.projetos.find((p) => p.id === id)?.name;
 
 const newTask = (title = "") => ({
@@ -455,22 +461,22 @@ const newTask = (title = "") => ({
 function taskSheet(task) {
   const base = task || newTask();
   openSheet({
-    title: task ? "Tarefa" : "Nova tarefa",
+    title: task ? t("Tarefa") : t("Nova tarefa"),
     fields: [
-      field("title", "Tarefa", el("input", { type: "text", value: base.title, autocomplete: "off", enterKeyHint: "done" })),
+      field("title", t("Tarefa"), el("input", { type: "text", value: base.title, autocomplete: "off", enterKeyHint: "done" })),
       el("div", { class: "pair" },
-        field("status", "Status", select(OPTIONS.task_status, base.status)),
-        field("priority", "Prioridade", select(OPTIONS.priority, base.priority, "Sem prioridade"))),
+        field("status", t("Status"), select(OPTIONS.task_status, base.status)),
+        field("priority", t("Prioridade"), select(OPTIONS.priority, base.priority, t("Sem prioridade")))),
       el("div", { class: "pair" },
-        field("due_on", "Prazo", el("input", { type: "date", value: base.due_on || "" })),
-        field("due_time", "Hora", el("input", { type: "time", value: base.due_time || "" }))),
+        field("due_on", t("Prazo"), el("input", { type: "date", value: base.due_on || "" })),
+        field("due_time", t("Hora"), el("input", { type: "time", value: base.due_time || "" }))),
       el("div", { class: "pair" },
-        field("assignee", "Responsável", select(OPTIONS.assignee, base.assignee, "Ninguém")),
-        field("project_id", "Projeto", select(projectOptions(), base.project_id, "Sem projeto"))),
-      field("notes", "Anotações", el("textarea", { value: base.notes || "" })),
+        field("assignee", t("Responsável"), select(OPTIONS.assignee, base.assignee, t("Ninguém"))),
+        field("project_id", t("Projeto"), select(projectOptions(), base.project_id, t("Sem projeto")))),
+      field("notes", t("Anotações"), el("textarea", { value: base.notes || "" })),
     ],
     onSave: async (v) => {
-      if (!v.title.trim()) return "Dê um nome à tarefa.";
+      if (!v.title.trim()) return t("Dê um nome à tarefa.");
       const record = { ...base, title: v.title.trim(), status: v.status, priority: v.priority || null,
         assignee: v.assignee || null, due_on: v.due_on || null, due_time: v.due_time || null,
         project_id: v.project_id || null, notes: v.notes };
@@ -492,26 +498,26 @@ function transactionSheet(item) {
   const known = new Set(OPTIONS.category.map((o) => o[0]));
   const extra = [...new Set(state.data.lancamentos.map((t) => t.category).filter((c) => c && !known.has(c)))];
   const categories = [...OPTIONS.category, ...extra.map((c) => [c, c])];
-  const amount = base.amount_cents ? (base.amount_cents / 100).toFixed(2).replace(".", ",") : "";
+  const amount = base.amount_cents ? (base.amount_cents / 100).toFixed(2).replace(".", lang === "en" ? "." : ",") : "";
   openSheet({
-    title: item ? "Lançamento" : "Novo lançamento",
+    title: item ? t("Lançamento") : t("Novo lançamento"),
     fields: [
-      field("description", "Descrição", el("input", { type: "text", value: base.description, autocomplete: "off" })),
+      field("description", t("Descrição"), el("input", { type: "text", value: base.description, autocomplete: "off" })),
       el("div", { class: "pair" },
-        field("kind", "Tipo", select(OPTIONS.kind, base.kind)),
-        field("amount", "Valor (R$)", el("input", { type: "text", inputMode: "decimal", value: amount, placeholder: "0,00", autocomplete: "off" }))),
+        field("kind", t("Tipo"), select(OPTIONS.kind, base.kind)),
+        field("amount", t("Valor (R$)"), el("input", { type: "text", inputMode: "decimal", value: amount, placeholder: t("0,00"), autocomplete: "off" }))),
       el("div", { class: "pair" },
-        field("status", "Status", select(OPTIONS.pay_status, base.status)),
-        field("due_on", "Data", el("input", { type: "date", value: base.due_on || "" }))),
+        field("status", t("Status"), select(OPTIONS.pay_status, base.status)),
+        field("due_on", t("Data"), el("input", { type: "date", value: base.due_on || "" }))),
       el("div", { class: "pair" },
-        field("category", "Categoria", select(categories, base.category, "Sem categoria")),
-        field("project_id", "Projeto", select(projectOptions(), base.project_id, "Sem projeto"))),
-      field("notes", "Anotações", el("textarea", { value: base.notes || "" })),
+        field("category", t("Categoria"), select(categories, base.category, t("Sem categoria"))),
+        field("project_id", t("Projeto"), select(projectOptions(), base.project_id, t("Sem projeto")))),
+      field("notes", t("Anotações"), el("textarea", { value: base.notes || "" })),
     ],
     onSave: async (v) => {
-      if (!v.description.trim()) return "Descreva o lançamento.";
+      if (!v.description.trim()) return t("Descreva o lançamento.");
       const cents = parseMoney(v.amount);
-      if (cents == null) return "Informe o valor.";
+      if (cents == null) return t("Informe o valor.");
       const record = { ...base, description: v.description.trim(), kind: v.kind, amount_cents: cents,
         status: v.status, due_on: v.due_on || null, category: v.category || null,
         project_id: v.project_id || null, notes: v.notes };
@@ -526,17 +532,17 @@ const PRIORITY_ORDER = { alta: 0, media: 1, baixa: 2 };
 const byDue = (a, b) =>
   (a.due_on || "9999").localeCompare(b.due_on || "9999") ||
   (PRIORITY_ORDER[a.priority] ?? 3) - (PRIORITY_ORDER[b.priority] ?? 3) ||
-  a.title.localeCompare(b.title, "pt-BR");
+  a.title.localeCompare(b.title, locale);
 
 function taskRow(task) {
   const done = task.status === "concluida";
   const late = !done && task.due_on && task.due_on < today();
   return el("li", {}, el("div", { class: `row has-lead${done ? " done" : ""}` },
     el("button", { class: "check", type: "button", icon: "check", "aria-pressed": String(done),
-      "aria-label": done ? "Reabrir tarefa" : "Concluir tarefa",
+      "aria-label": done ? t("Reabrir tarefa") : t("Concluir tarefa"),
       onclick: () => save("tarefas", { ...task, status: done ? "a_fazer" : "concluida" }, "update") }),
     el("button", { class: "row-body", type: "button", onclick: () => taskSheet(task) },
-      el("span", { class: "row-title" }, task.title || "Sem título"),
+      el("span", { class: "row-title" }, task.title || t("Sem título")),
       el("span", { class: "row-meta" },
         task.due_on && el("span", { class: late ? "late" : "" }, shortDate(task.due_on), task.due_time ? ` ${task.due_time}` : ""),
         task.status === "em_andamento" && tag("task_status", task.status),
@@ -550,13 +556,13 @@ function transactionRow(item) {
   const late = !paid && item.due_on && item.due_on < today();
   return el("li", {}, el("div", { class: "row has-lead" },
     el("button", { class: "check square", type: "button", icon: "check", "aria-pressed": String(paid),
-      "aria-label": paid ? "Marcar como pendente" : "Marcar como pago",
+      "aria-label": paid ? t("Marcar como pendente") : t("Marcar como pago"),
       onclick: () => save("lancamentos", { ...item, status: paid ? "pendente" : "pago" }, "update") }),
     el("button", { class: "row-body", type: "button", onclick: () => transactionSheet(item) },
-      el("span", { class: "row-title" }, item.description || "Sem descrição"),
+      el("span", { class: "row-title" }, item.description || t("Sem descrição")),
       el("span", { class: "row-meta" },
         item.due_on && el("span", { class: late ? "late" : "" }, shortDate(item.due_on)),
-        !paid && el("span", {}, late ? "Atrasado" : "Pendente"),
+        !paid && el("span", {}, late ? t("Atrasado") : t("Pendente")),
         item.category && el("span", {}, label("category", item.category)[1]),
         projectName(item.project_id) && el("span", {}, projectName(item.project_id)))),
     el("span", { class: `row-end amount ${item.kind}` }, `${item.kind === "despesa" ? "−" : "+"}${brl(item.amount_cents)}`)));
@@ -589,15 +595,15 @@ function monthTotals(month) {
 }
 
 function figures(month) {
-  const t = monthTotals(month);
-  const result = t.recebido - t.pago;
-  const forecast = result + t.a_receber - t.a_pagar;
+  const sums = monthTotals(month);
+  const result = sums.recebido - sums.pago;
+  const forecast = result + sums.a_receber - sums.a_pagar;
   return el("dl", { class: "figures" },
-    el("div", {}, el("dt", {}, "Recebido"), el("dd", {}, brl(t.recebido)), el("dd", {}, el("small", {}, `A receber ${brl(t.a_receber)}`))),
-    el("div", {}, el("dt", {}, "Despesas pagas"), el("dd", {}, brl(t.pago)), el("dd", {}, el("small", {}, `A pagar ${brl(t.a_pagar)}`))),
-    el("div", { class: "wide" }, el("dt", {}, "Resultado do mês até agora"),
+    el("div", {}, el("dt", {}, t("Recebido")), el("dd", {}, brl(sums.recebido)), el("dd", {}, el("small", {}, t`A receber ${brl(sums.a_receber)}`))),
+    el("div", {}, el("dt", {}, t("Despesas pagas")), el("dd", {}, brl(sums.pago)), el("dd", {}, el("small", {}, t`A pagar ${brl(sums.a_pagar)}`))),
+    el("div", { class: "wide" }, el("dt", {}, t("Resultado do mês até agora")),
       el("dd", { class: result < 0 ? "neg" : "pos" }, brl(result)),
-      el("dd", {}, el("small", {}, `Previsto com os pendentes: ${brl(forecast)}`))));
+      el("dd", {}, el("small", {}, t`Previsto com os pendentes: ${brl(forecast)}`))));
 }
 
 // -- Markdown: respostas das IAs e notas -------------------------------------------
@@ -678,7 +684,7 @@ function markdown(text) {
 // -- telas -------------------------------------------------------------------------
 
 const monthName = (month) =>
-  new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(parseDate(`${month}-01`));
+  new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(parseDate(`${month}-01`));
 
 function shiftMonth(month, delta) {
   const date = parseDate(`${month}-01`);
@@ -696,43 +702,43 @@ const screens = {
     return {
       body: [el("div", { class: "hello" },
         el("img", { src: "/_m/icons/icon-192.png", alt: "" }),
-        el("h1", {}, hour < 5 ? "Boa noite" : hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite"),
+        el("h1", {}, hour < 5 ? t("Boa noite") : hour < 12 ? t("Bom dia") : hour < 18 ? t("Boa tarde") : t("Boa noite")),
         el("div", { class: "hello-chips" },
-          late ? el("a", { href: "#tarefas", class: "late" }, el("strong", {}, late), late === 1 ? " atrasada" : " atrasadas") : null,
-          el("a", { href: "#tarefas" }, el("strong", {}, now), " para hoje"),
-          incoming ? el("a", { href: "#financeiro" }, el("strong", {}, brl(incoming)), " a receber") : null))],
+          late ? el("a", { href: "#tarefas", class: "late" }, el("strong", {}, late), late === 1 ? t(" atrasada") : t(" atrasadas")) : null,
+          el("a", { href: "#tarefas" }, el("strong", {}, now), t(" para hoje")),
+          incoming ? el("a", { href: "#financeiro" }, el("strong", {}, brl(incoming)), t(" a receber")) : null))],
     };
   },
 
   tarefas() {
     const done = state.taskView === "concluidas";
     const tasks = state.data.tarefas.filter((t) => (t.status === "concluida") === done);
-    const chips = el("div", { class: "chips", role: "group", "aria-label": "Quais tarefas" },
-      [["abertas", "Abertas"], ["concluidas", "Concluídas"]].map(([id, text]) =>
+    const chips = el("div", { class: "chips", role: "group", "aria-label": t("Quais tarefas") },
+      [["abertas", t("Abertas")], ["concluidas", t("Concluídas")]].map(([id, text]) =>
         el("button", { type: "button", "aria-pressed": String(state.taskView === id),
           onclick: () => { state.taskView = id; render(); } }, text)));
     let groups;
     if (done) {
       const recent = tasks.sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || "")).slice(0, 60);
-      groups = recent.length ? group("", recent.map(taskRow)) : emptyBox("Nenhuma tarefa concluída", "O que você concluir aparece aqui.");
+      groups = recent.length ? group("", recent.map(taskRow)) : emptyBox(t("Nenhuma tarefa concluída"), t("O que você concluir aparece aqui."));
     } else if (!tasks.length) {
-      groups = emptyBox("Nenhuma tarefa em aberto", "Escreva na caixa abaixo para adicionar uma.");
+      groups = emptyBox(t("Nenhuma tarefa em aberto"), t("Escreva na caixa abaixo para adicionar uma."));
     } else {
       tasks.sort(byDue);
       const week = isoDate(new Date(Date.now() + 7 * 86400000));
       const pick = (test) => tasks.filter(test).map(taskRow);
       groups = [
-        group("Atrasadas", pick((t) => t.due_on && t.due_on < today()), { late: true, count: true }),
-        group("Hoje", pick((t) => t.due_on === today()), { count: true }),
-        group("Próximos 7 dias", pick((t) => t.due_on > today() && t.due_on <= week), { count: true }),
-        group("Depois", pick((t) => t.due_on > week), { count: true }),
-        group("Sem prazo", pick((t) => !t.due_on), { count: true }),
+        group(t("Atrasadas"), pick((t) => t.due_on && t.due_on < today()), { late: true, count: true }),
+        group(t("Hoje"), pick((t) => t.due_on === today()), { count: true }),
+        group(t("Próximos 7 dias"), pick((t) => t.due_on > today() && t.due_on <= week), { count: true }),
+        group(t("Depois"), pick((t) => t.due_on > week), { count: true }),
+        group(t("Sem prazo"), pick((t) => !t.due_on), { count: true }),
       ];
     }
     return {
-      heading: "Tarefas",
+      heading: t("Tarefas"),
       body: [chips, groups],
-      composer: { placeholder: "Adicionar uma tarefa…", icon: "plus", onSend: async (text) => {
+      composer: { placeholder: t("Adicionar uma tarefa…"), icon: "plus", onSend: async (text) => {
         state.taskView = "abertas";
         await save("tarefas", newTask(text), "create");
       } },
@@ -742,39 +748,39 @@ const screens = {
   financeiro() {
     const items = state.data.lancamentos
       .filter((t) => t.due_on && t.due_on.startsWith(state.month))
-      .sort((a, b) => a.due_on.localeCompare(b.due_on) || a.description.localeCompare(b.description, "pt-BR"));
+      .sort((a, b) => a.due_on.localeCompare(b.due_on) || a.description.localeCompare(b.description, locale));
     const undated = state.data.lancamentos.filter((t) => !t.due_on);
     const step = (delta) => () => { state.month = shiftMonth(state.month, delta); render(); };
     return {
-      heading: "Financeiro",
+      heading: t("Financeiro"),
       body: [
         el("div", { class: "month" },
-          el("button", { class: "orb small", type: "button", icon: "back", "aria-label": "Mês anterior", onclick: step(-1) }),
+          el("button", { class: "orb small", type: "button", icon: "back", "aria-label": t("Mês anterior"), onclick: step(-1) }),
           el("strong", {}, monthName(state.month)),
-          el("button", { class: "orb small", type: "button", icon: "next", "aria-label": "Próximo mês", onclick: step(1) })),
+          el("button", { class: "orb small", type: "button", icon: "next", "aria-label": t("Próximo mês"), onclick: step(1) })),
         figures(state.month),
-        group("Lançamentos", items.map(transactionRow), { count: true, empty: "Nenhum lançamento neste mês." }),
-        group("Sem data", undated.map(transactionRow)),
+        group(t("Lançamentos"), items.map(transactionRow), { count: true, empty: t("Nenhum lançamento neste mês.") }),
+        group(t("Sem data"), undated.map(transactionRow)),
       ],
-      cta: { text: "Novo lançamento", onclick: () => transactionSheet() },
+      cta: { text: t("Novo lançamento"), onclick: () => transactionSheet() },
     };
   },
 
   projetos() {
     const order = { ativo: 0, proposta: 1, pausado: 2, concluido: 3 };
     const projects = [...state.data.projetos].sort((a, b) =>
-      (order[a.status] ?? 4) - (order[b.status] ?? 4) || a.name.localeCompare(b.name, "pt-BR"));
+      (order[a.status] ?? 4) - (order[b.status] ?? 4) || a.name.localeCompare(b.name, locale));
     const rows = projects.map((p) => {
       const open = state.data.tarefas.filter((t) => t.project_id === p.id && t.status !== "concluida").length;
-      return linkRow(`#projeto/${p.id}`, "folder", p.name || "Sem nome",
-        [tag("project_status", p.status), p.client && el("span", {}, p.client), open ? el("span", {}, `${open} ${open === 1 ? "tarefa" : "tarefas"}`) : null]);
+      return linkRow(`#projeto/${p.id}`, "folder", p.name || t("Sem nome"),
+        [tag("project_status", p.status), p.client && el("span", {}, p.client), open ? el("span", {}, open === 1 ? t`${open} tarefa` : t`${open} tarefas`) : null]);
     });
-    return { heading: "Projetos", back: "#inicio", body: rows.length ? el("ul", { class: "group" }, rows) : emptyBox("Nenhum projeto", "Os projetos do app do PC aparecem aqui.") };
+    return { heading: t("Projetos"), back: "#inicio", body: rows.length ? el("ul", { class: "group" }, rows) : emptyBox(t("Nenhum projeto"), t("Os projetos do app do PC aparecem aqui.")) };
   },
 
   projeto(id) {
     const project = state.data.projetos.find((p) => p.id === id);
-    if (!project) return { title: "Projeto", back: "#projetos", body: emptyBox("Projeto não encontrado", "Ele pode ter sido apagado.") };
+    if (!project) return { title: t("Projeto"), back: "#projetos", body: emptyBox(t("Projeto não encontrado"), t("Ele pode ter sido apagado.")) };
     const family = new Set([id]);
     for (let grew = true; grew;) {
       grew = false;
@@ -785,18 +791,18 @@ const screens = {
     const tasks = state.data.tarefas.filter((t) => family.has(t.project_id) && t.status !== "concluida").sort(byDue);
     const children = state.data.projetos.filter((p) => p.parent_id === id);
     return {
-      heading: project.name || "Projeto", back: "#projetos",
+      heading: project.name || t("Projeto"), back: "#projetos",
       body: [
         el("p", { class: "row-meta" }, tag("project_status", project.status), project.client && el("span", {}, project.client)),
-        el("h2", { class: "label" }, "Dinheiro"),
+        el("h2", { class: "label" }, t("Dinheiro")),
         el("dl", { class: "figures" },
-          el("div", {}, el("dt", {}, "Contratado"), el("dd", {}, brl(project.contract_value_cents))),
-          el("div", {}, el("dt", {}, "Recebido"), el("dd", {}, brl(sum((t) => t.kind === "receita" && t.status === "pago"))),
-            el("dd", {}, el("small", {}, `A receber ${brl(sum((t) => t.kind === "receita" && t.status === "pendente"))}`)))),
-        group("Subprojetos", children.map((p) => linkRow(`#projeto/${p.id}`, "folder", p.name, tag("project_status", p.status)))),
-        group("Tarefas abertas", tasks.map(taskRow), { count: true, empty: "Nenhuma tarefa aberta." }),
-        group("Lançamentos", entries.sort((a, b) => (b.due_on || "").localeCompare(a.due_on || "")).map(transactionRow)),
-        project.notes && [el("h2", { class: "label" }, "Anotações"), markdown(project.notes)],
+          el("div", {}, el("dt", {}, t("Contratado")), el("dd", {}, brl(project.contract_value_cents))),
+          el("div", {}, el("dt", {}, t("Recebido")), el("dd", {}, brl(sum((t) => t.kind === "receita" && t.status === "pago"))),
+            el("dd", {}, el("small", {}, t`A receber ${brl(sum((t) => t.kind === "receita" && t.status === "pendente"))}`)))),
+        group(t("Subprojetos"), children.map((p) => linkRow(`#projeto/${p.id}`, "folder", p.name, tag("project_status", p.status)))),
+        group(t("Tarefas abertas"), tasks.map(taskRow), { count: true, empty: t("Nenhuma tarefa aberta.") }),
+        group(t("Lançamentos"), entries.sort((a, b) => (b.due_on || "").localeCompare(a.due_on || "")).map(transactionRow)),
+        project.notes && [el("h2", { class: "label" }, t("Anotações")), markdown(project.notes)],
       ],
     };
   },
@@ -804,37 +810,37 @@ const screens = {
   metas() {
     const rows = [...state.data.metas].sort((a, b) => (a.target_on || "9999").localeCompare(b.target_on || "9999")).map((g) =>
       el("li", {}, el("div", { class: "row" }, el("span", { class: "row-body" },
-        el("span", { class: "row-title" }, g.name || "Sem nome"),
+        el("span", { class: "row-title" }, g.name || t("Sem nome")),
         el("span", { class: "row-meta" }, tag("goal_status", g.status), g.target_on && el("span", {}, shortDate(g.target_on)),
           g.amount_cents ? el("span", {}, brl(g.amount_cents)) : null),
-        g.progress != null && el("progress", { max: 100, value: g.progress, "aria-label": `Progresso: ${g.progress}%` })),
+        g.progress != null && el("progress", { max: 100, value: g.progress, "aria-label": t`Progresso: ${g.progress}%` })),
       g.progress != null && el("span", { class: "row-end" }, `${g.progress}%`))));
-    return { heading: "Metas", back: "#inicio", body: rows.length ? el("ul", { class: "group" }, rows) : emptyBox("Nenhuma meta", "As metas do app do PC aparecem aqui.") };
+    return { heading: t("Metas"), back: "#inicio", body: rows.length ? el("ul", { class: "group" }, rows) : emptyBox(t("Nenhuma meta"), t("As metas do app do PC aparecem aqui.")) };
   },
 
   reunioes() {
     const row = (m) => el("li", {}, el("div", { class: "row" }, el("span", { class: "row-body" },
-      el("span", { class: "row-title" }, m.title || "Sem título"),
+      el("span", { class: "row-title" }, m.title || t("Sem título")),
       el("span", { class: "row-meta" }, m.day && el("span", {}, shortDate(m.day), m.time ? ` ${m.time}` : ""),
         tag("meeting_status", m.status), projectName(m.project_id) && el("span", {}, projectName(m.project_id)),
-        /^https:\/\//.test(m.link || "") && el("a", { href: m.link, target: "_blank", rel: "noopener" }, "Abrir sala")))));
+        /^https:\/\//.test(m.link || "") && el("a", { href: m.link, target: "_blank", rel: "noopener" }, t("Abrir sala"))))));
     const all = [...state.data.reunioes];
     const next = all.filter((m) => m.day && m.day >= today()).sort((a, b) => a.day.localeCompare(b.day) || (a.time || "").localeCompare(b.time || ""));
     const past = all.filter((m) => !m.day || m.day < today()).sort((a, b) => (b.day || "").localeCompare(a.day || "")).slice(0, 30);
-    return { heading: "Reuniões", back: "#inicio", body: [
-      group("Próximas", next.map(row), { empty: "Nenhuma reunião marcada." }),
-      group("Passadas", past.map(row)),
+    return { heading: t("Reuniões"), back: "#inicio", body: [
+      group(t("Próximas"), next.map(row), { empty: t("Nenhuma reunião marcada.") }),
+      group(t("Passadas"), past.map(row)),
     ] };
   },
 
   contatos() {
-    const rows = [...state.data.contatos].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).map((c) =>
+    const rows = [...state.data.contatos].sort((a, b) => a.name.localeCompare(b.name, locale)).map((c) =>
       el("li", {}, el("div", { class: "row" }, el("span", { class: "row-body" },
-        el("span", { class: "row-title" }, c.name || c.email || "Sem nome"),
+        el("span", { class: "row-title" }, c.name || c.email || t("Sem nome")),
         el("span", { class: "row-meta" }, c.role && el("span", {}, c.role), c.company && el("span", {}, c.company),
           c.phone && el("a", { href: `tel:${c.phone.replace(/[^0-9+]/g, "")}` }, c.phone),
           c.email && el("a", { href: `mailto:${c.email}` }, c.email))))));
-    return { heading: "Contatos", back: "#inicio", body: rows.length ? el("ul", { class: "group" }, rows) : emptyBox("Nenhum contato", "Os contatos do app do PC aparecem aqui.") };
+    return { heading: t("Contatos"), back: "#inicio", body: rows.length ? el("ul", { class: "group" }, rows) : emptyBox(t("Nenhum contato"), t("Os contatos do app do PC aparecem aqui.")) };
   },
 
   ia(id) {
@@ -846,29 +852,29 @@ const screens = {
     const composer = {
       key: id ? `ia/${id}` : "ia",
       multiline: true,
-      placeholder: "Pergunte ou peça…",
+      placeholder: t("Pergunte ou peça…"),
       disabled: Boolean(asking) || Boolean(off),
       onSend: (text) => { ask(id || null, text); },
     };
-    const banner = off && el("p", { class: "banner", role: "status" }, ai.status.reason || "O chat na nuvem não está ligado.");
+    const banner = off && el("p", { class: "banner", role: "status" }, server(ai.status.reason) || t("O chat na nuvem não está ligado."));
     const pending = here && [
       el("div", { class: "msg user" }, asking.text),
-      el("div", { class: "msg working", role: "status" }, el("span", { class: "dots" }, el("i"), el("i"), el("i")), "Pode levar um minuto"),
+      el("div", { class: "msg working", role: "status" }, el("span", { class: "dots" }, el("i"), el("i"), el("i")), t("Pode levar um minuto")),
     ];
 
     if (id) {
       const chat = ai.open[id];
       if (!chat) loadAiChat(id);
       return {
-        title: chat?.title || "Conversa",
+        title: chat?.title || t("Conversa"),
         back: "#ia",
         toBottom: true,
-        body: [banner, !chat ? el("p", { class: "hint" }, "Carregando…")
-          : chat.failed ? emptyBox("Não abri a conversa", chat.failed)
+        body: [banner, !chat ? el("p", { class: "hint" }, t("Carregando…"))
+          : chat.failed ? emptyBox(t("Não abri a conversa"), chat.failed)
           : el("div", { class: "thread", "aria-live": "polite" },
             chat.messages.map((m) => m.role === "user"
               ? el("div", { class: "msg user" }, m.text)
-              : el("div", { class: "msg" }, markdown(m.text))),
+              : el("div", { class: "msg" }, markdown(server(m.text)))),
             pending)],
         composer,
       };
@@ -876,74 +882,96 @@ const screens = {
 
     if (!ai.chats) loadAiChats();
     const rows = Array.isArray(ai.chats)
-      ? ai.chats.map((c) => linkRow(`#ia/${c.id}`, "chat", c.title || "Sem título", el("span", {}, ago(c.updated_at))))
+      ? ai.chats.map((c) => linkRow(`#ia/${c.id}`, "chat", c.title || t("Sem título"), el("span", {}, ago(c.updated_at))))
       : [];
     return {
-      heading: "IA",
+      heading: t("IA"),
       body: [
         banner,
-        el("p", { class: "hint" }, "Gemini na nuvem, com o PC desligado. Lê tarefas, finanças, projetos, metas, reuniões e contatos, e lê e escreve notas."),
+        el("p", { class: "hint" }, t("Gemini na nuvem, com o PC desligado. Lê tarefas, finanças, projetos, metas, reuniões e contatos, e lê e escreve notas.")),
         here && el("div", { class: "thread" }, pending),
-        ai.chats?.failed ? emptyBox("Não abri as conversas", ai.chats.failed)
-          : group("Conversas", rows, { empty: ai.chats ? "Nenhuma conversa ainda." : "Carregando…" }),
+        ai.chats?.failed ? emptyBox(t("Não abri as conversas"), ai.chats.failed)
+          : group(t("Conversas"), rows, { empty: ai.chats ? t("Nenhuma conversa ainda.") : t("Carregando…") }),
       ],
       composer,
     };
   },
 
+  configuracoes() {
+    const languages = [["pt", "pt-BR", "Português"], ["en", "en", "English"]].map(([code, tongue, name]) =>
+      el("li", {}, el("label", { class: "row choice" },
+        el("span", { class: "row-body" }, el("span", { class: "row-title", lang: tongue }, name)),
+        el("input", { type: "radio", name: "idioma", value: code, checked: lang === code, onchange: () => setLang(code) }))));
+    const link = (href, icon, title, note) => el("li", {}, el("a", { class: "row", href },
+      el("span", { icon, class: "ico" }),
+      el("span", { class: "row-body" }, el("span", { class: "row-title" }, title), el("span", { class: "row-meta" }, note)),
+      el("span", { icon: "next", class: "ico" })));
+    return { heading: t("Configurações"), back: "#inicio", body: [
+      group(t("Idioma"), languages),
+      group(t("Este aparelho"), [
+        link("/_m/avisos.html", "bell", t("Avisos neste aparelho"), t("Quais chegam e a que horas")),
+        link("/_m/widget.html", "grid", t("Widget na tela inicial"), t("O dia sem abrir o app, no iPhone")),
+      ]),
+      group(t("Conta"), [link("#aparelhos", "phone", t("Aparelhos conectados"), t("Ver e desconectar"))]),
+    ] };
+  },
+
   aparelhos() {
-    const list = el("ul", { class: "group" }, el("li", {}, el("div", { class: "row" }, "Carregando…")));
+    const list = el("ul", { class: "group" }, el("li", {}, el("div", { class: "row" }, t("Carregando…"))));
     const fill = async () => {
       try {
         const devices = await api("/api/v1/devices");
         list.replaceChildren(...devices.map((d) => el("li", {}, el("div", { class: "row" },
           el("span", { class: "row-body" },
-            el("span", { class: "row-title" }, d.name, d.current ? " (este)" : ""),
-            el("span", { class: "row-meta" }, d.last_seen_at ? `Visto em ${dateTime.format(new Date(d.last_seen_at))}` : "Nunca usado")),
+            el("span", { class: "row-title" }, d.name, d.current ? t(" (este)") : ""),
+            el("span", { class: "row-meta" }, d.last_seen_at ? t`Visto em ${dateTime.format(new Date(d.last_seen_at))}` : t("Nunca usado"))),
           !d.current && el("button", { class: "text-btn danger", type: "button", onclick: async () => {
-            if (!confirm(`Desconectar "${d.name}"? Ele perde o acesso na hora.`)) return;
+            if (!confirm(t`Desconectar "${d.name}"? Ele perde o acesso na hora.`)) return;
             try { await api(`/api/v1/devices/${d.id}/revoke`, { method: "POST" }); fill(); } catch (error) { toast(error.message); }
-          } }, "Desconectar")))));
+          } }, t("Desconectar"))))));
       } catch (error) {
         list.replaceChildren(el("li", {}, el("div", { class: "row" }, error.message)));
       }
     };
     fill();
-    const synced = state.loadedAt ? dateTime.format(new Date(state.loadedAt)) : "nunca";
-    return { heading: "Aparelhos", back: "#inicio", body: [list,
-      el("p", { class: "hint" }, `Para conectar outro aparelho, gere um código no app do PC, em Integrações → Ambientes. Dados atualizados em ${synced}.`),
+    const synced = state.loadedAt ? dateTime.format(new Date(state.loadedAt)) : t("nunca");
+    return { heading: t("Aparelhos"), back: "#configuracoes", body: [list,
+      el("p", { class: "hint" }, t`Para conectar outro aparelho, gere um código no app do PC, em Integrações → Ambientes. Dados atualizados em ${synced}.`),
       el("div", { class: "danger-zone" }, el("button", { class: "text-btn danger", type: "button", onclick: async () => {
-        if (!confirm("Desconectar este aparelho? Para voltar, gere um código novo no PC.")) return;
+        if (!confirm(t("Desconectar este aparelho? Para voltar, gere um código novo no PC."))) return;
         try {
           const me = await api("/api/v1/me");
           await api(`/api/v1/devices/${me.id}/revoke`, { method: "POST" });
         } catch { /* sem internet: sai só daqui */ }
         signOut();
-      } }, "Desconectar este aparelho"))] };
+      } }, t("Desconectar este aparelho")))] };
   },
 };
 
 // -- casca: topo, rodapé, menu ----------------------------------------------------------
 
+// Na entrada, antes de haver Configurações: o nome do outro idioma, escrito nele mesmo.
+const langButton = () => el("button", { class: "lang", type: "button", lang: lang === "en" ? "pt-BR" : "en",
+  onclick: () => setLang(lang === "en" ? "pt" : "en") },
+  el("span", { icon: "globe", class: "ico" }), el("span", {}, lang === "en" ? "Português" : "English"));
+
 function openDrawer() {
   closeOverlay();
   const item = (href, icon, text) => el("a", { href }, el("span", { icon, class: "ico" }), el("span", {}, text));
-  const drawer = el("nav", { class: "drawer", "aria-label": "Menu" },
+  const drawer = el("nav", { class: "drawer", "aria-label": t("Menu") },
     el("div", { class: "drawer-head" },
       el("img", { src: "/_m/icons/icon-192.png", alt: "" }),
       el("strong", {}, "Tzolkin"),
-      el("button", { class: "orb small", type: "button", icon: "close", "aria-label": "Fechar menu", onclick: closeOverlay })),
+      el("button", { class: "orb small", type: "button", icon: "close", "aria-label": t("Fechar menu"), onclick: closeOverlay })),
     el("div", { class: "drawer-body" },
-      el("p", { class: "label" }, "Gestão"),
-      item("#metas", "target", "Metas"),
-      item("#reunioes", "calendar", "Reuniões"),
-      item("#contatos", "people", "Contatos"),
-      el("p", { class: "label" }, "Este aparelho"),
-      item("#aparelhos", "phone", "Aparelhos conectados"),
-      item("/_m/avisos.html", "bell", "Avisos neste aparelho"),
-      item("/_m/widget.html", "grid", "Widget na tela inicial")));
+      el("p", { class: "label" }, t("Gestão")),
+      item("#metas", "target", t("Metas")),
+      item("#reunioes", "calendar", t("Reuniões")),
+      item("#contatos", "people", t("Contatos")),
+      el("p", { class: "label" }, t("Este aparelho")),
+      item("#configuracoes", "gear", t("Configurações"))));
   // Crédito de autoria e o código desta versão: a licença pede os dois (NOTICE).
-  drawer.querySelector(".drawer-body").append(el("a", { href: SOURCE, target: "_blank", rel: "noopener", class: "credit", title: "Código-fonte desta versão" },
+  drawer.querySelector(".drawer-body").append(el("a", { href: SOURCE, target: "_blank", rel: "noopener", class: "credit", title: t("Código-fonte desta versão") },
     el("img", { src: "/_m/icons/icon-192.png", alt: "", width: "22", height: "22" }), "Tzolkin"));
   drawer.addEventListener("click", (event) => { if (event.target.closest("a")) closeOverlay(); });
   document.documentElement.classList.add("locked");
@@ -964,7 +992,7 @@ function composer(spec, key) {
   };
   const button = spec.search ? null : el("button", {
     class: `orb${spec.icon === "stop" ? "" : " light"}`, type: "submit", icon: spec.icon || "up", disabled: spec.disabled,
-    "aria-label": spec.icon === "stop" ? "Parar" : spec.icon === "plus" ? "Adicionar" : "Enviar",
+    "aria-label": spec.icon === "stop" ? t("Parar") : spec.icon === "plus" ? t("Adicionar") : t("Enviar"),
   });
   const form = el("form", { class: "composer", novalidate: true },
     spec.lead && el("span", { class: "composer-lead", icon: spec.lead }), input, button);
@@ -994,33 +1022,33 @@ function composer(spec, key) {
 
 function loginScreen() {
   const error = el("p", { class: "error", role: "alert", id: "erro" });
-  const button = el("button", { class: "cta", type: "submit" }, "Conectar");
-  const guess = /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : /Android/.test(navigator.userAgent) ? "Celular Android" : "Navegador";
+  const button = el("button", { class: "cta", type: "submit" }, t("Conectar"));
+  const guess = /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : /Android/.test(navigator.userAgent) ? t("Celular Android") : t("Navegador");
   const form = el("form", { class: "login", novalidate: true },
     el("img", { src: "/_m/icons/icon-192.png", alt: "" }),
     el("h1", {}, "Tzolkin Gestão"),
-    el("p", {}, "No app do PC, abra Integrações → Ambientes e toque em Conectar aparelho. Digite aqui o código que aparecer."),
-    el("label", { class: "field code" }, el("span", {}, "Código"),
+    el("p", {}, t("No app do PC, abra Integrações → Ambientes e toque em Conectar aparelho. Digite aqui o código que aparecer.")),
+    el("label", { class: "field code" }, el("span", {}, t("Código")),
       el("input", { name: "code", type: "text", autocomplete: "one-time-code", autocapitalize: "characters", spellcheck: false, maxLength: 9, placeholder: "ABCD-2345", "aria-describedby": "erro" })),
-    el("label", { class: "field" }, el("span", {}, "Nome deste aparelho"), el("input", { name: "name", type: "text", value: guess, maxLength: 60 })),
-    button, error);
+    el("label", { class: "field" }, el("span", {}, t("Nome deste aparelho")), el("input", { name: "name", type: "text", value: guess, maxLength: 60 })),
+    button, error, langButton());
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(form));
-    if (values.code.replace(/[^a-z0-9]/gi, "").length < 8) { error.textContent = "O código tem 8 letras e números."; return; }
+    if (values.code.replace(/[^a-z0-9]/gi, "").length < 8) { error.textContent = t("O código tem 8 letras e números."); return; }
     button.disabled = true;
     error.textContent = "";
     try {
       const response = await fetch("/api/v1/pair/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values) });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.detail || `Erro ${response.status}.`);
+      if (!response.ok) throw new Error(server(body.detail) || t`Erro ${response.status}.`);
       localStorage.setItem(TOKEN, body.token);
       state.token = body.token;
       location.hash = "#inicio";
       load();
       checkPc(); // com o PC ligado, já abre o app completo
     } catch (problem) {
-      error.textContent = problem instanceof TypeError ? "Sem conexão com o servidor." : problem.message;
+      error.textContent = problem instanceof TypeError ? t("Sem conexão com o servidor.") : problem.message;
     } finally {
       button.disabled = false;
     }
@@ -1028,7 +1056,7 @@ function loginScreen() {
   return form;
 }
 
-const TABS = [["inicio", "home", "Início"], ["tarefas", "tasks", "Tarefas"], ["ia", "chat", "IA"], ["financeiro", "wallet", "Financeiro"], ["projetos", "folder", "Projetos"]];
+const TABS = [["inicio", "home", t("Início")], ["tarefas", "tasks", t("Tarefas")], ["ia", "chat", t("IA")], ["financeiro", "wallet", t("Financeiro")], ["projetos", "folder", t("Projetos")]];
 const TAB_OF = { projeto: "projetos" };
 
 function route() {
@@ -1048,7 +1076,7 @@ function render() {
   if (!state.data) {
     root.replaceChildren(el("main", {}, el("div", { class: "hello" },
       el("img", { src: "/_m/icons/icon-192.png", alt: "" }),
-      el("p", { class: "hint" }, state.loading ? "Carregando…" : "Sem conexão. Abra de novo quando tiver internet."))));
+      el("p", { class: "hint" }, state.loading ? t("Carregando…") : t("Sem conexão. Abra de novo quando tiver internet.")))));
     return;
   }
   const { name, arg } = route();
@@ -1060,10 +1088,10 @@ function render() {
 
   const left = view.back
     ? (view.backAction
-      ? el("button", { class: "orb", type: "button", icon: "back", "aria-label": "Voltar", onclick: view.backAction })
-      : el("a", { class: "orb", href: view.back, icon: "back", "aria-label": "Voltar" }))
-    : el("button", { class: "orb", type: "button", icon: "menu", "aria-label": "Menu", onclick: openDrawer });
-  const right = view.action || el("button", { class: `orb${state.loading ? " spin" : ""}`, type: "button", icon: "refresh", "aria-label": "Atualizar",
+      ? el("button", { class: "orb", type: "button", icon: "back", "aria-label": t("Voltar"), onclick: view.backAction })
+      : el("a", { class: "orb", href: view.back, icon: "back", "aria-label": t("Voltar") }))
+    : el("button", { class: "orb", type: "button", icon: "menu", "aria-label": t("Menu"), onclick: openDrawer });
+  const right = view.action || el("button", { class: `orb${state.loading ? " spin" : ""}`, type: "button", icon: "refresh", "aria-label": t("Atualizar"),
     onclick: () => { if (!state.ai.asking) state.ai = emptyAi(); load(); checkPc(); } });
   const bottom = view.composer ? composer(view.composer, name)
     : view.cta ? el("button", { class: "cta", type: "button", icon: "plus", onclick: view.cta.onclick }, view.cta.text) : null;
@@ -1072,17 +1100,17 @@ function render() {
   const parts = [
     el("header", { class: "bar" }, left, view.title ? el("h1", { class: "bar-title" }, view.title) : el("span", { class: "bar-space" }), right),
     el("main", {},
-      state.offline && el("p", { class: "banner", role: "status" }, "Sem conexão. Mostrando os dados da última vez que abriu."),
+      state.offline && el("p", { class: "banner", role: "status" }, t("Sem conexão. Mostrando os dados da última vez que abriu.")),
       !state.offline && state.pcOnline === false && !view.toBottom && pcBanner(),
-      state.pcOnline && el("button", { class: "cta", type: "button", onclick: openFullApp }, "O computador voltou: abrir o app completo"),
+      state.pcOnline && el("button", { class: "cta", type: "button", onclick: openFullApp }, t("O computador voltou: abrir o app completo")),
       view.heading && el("h1", { class: "title" }, view.heading),
       view.body),
     el("div", { class: "dock" }, bottom,
-      el("nav", { class: "nav", "aria-label": "Seções" },
+      el("nav", { class: "nav", "aria-label": t("Seções") },
         el("div", { class: "nav-pill" }, TABS.map(([id, icon, text]) =>
           el("a", { href: `#${id}`, icon, "aria-label": text, "aria-current": tab === id ? "page" : null }))),
         el("button", { class: `orb pc-dot${state.pcOnline ? " on" : ""}`, type: "button", icon: "laptop",
-          "aria-label": state.pcOnline ? "Abrir o app completo" : state.wake.ready ? "Ligar o computador" : "Computador desligado",
+          "aria-label": state.pcOnline ? t("Abrir o app completo") : state.wake.ready ? t("Ligar o computador") : t("Computador desligado"),
           onclick: pcButton }))),
   ];
   root.replaceChildren(...parts.filter(Boolean));
