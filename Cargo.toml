@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["crates/server"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+license = "AGPL-3.0-only"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,69 @@
+/* As páginas de avisos (avisos.html) e do widget (widget.html). Usa as cores de app.css. */
+.avisos {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 32px);
+}
+.avisos-back { display: inline-block; padding: 8px 0; color: var(--text-2); font-size: 15px; text-decoration: none; }
+.avisos h1 { margin: 14px 0 10px; font-size: 26px; font-weight: 650; letter-spacing: -0.01em; }
+.avisos h2 { margin: 0 0 10px; color: var(--text-2); font-size: 13.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.avisos-state { margin: 0 0 18px; color: var(--text-2); font-size: 16px; line-height: 1.45; white-space: pre-line; }
+.avisos-state.good { color: var(--good); }
+.avisos-state.bad { color: var(--bad); }
+.avisos-actions { display: flex; flex-direction: column; gap: 10px; margin-bottom: 30px; }
+.avisos-actions button,
+.avisos-actions a {
+  min-height: 50px;
+  padding: 0 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 550;
+  text-align: center;
+  text-decoration: none;
+  line-height: 48px;
+}
+.avisos-actions .main { border-color: transparent; background: var(--text); color: var(--on-light); }
+.avisos-actions button:disabled { opacity: 0.55; }
+.avisos-what { padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.avisos-what ul { margin: 0; padding-left: 18px; color: var(--text); font-size: 15px; line-height: 1.5; }
+.avisos-what li + li { margin-top: 8px; }
+.avisos-what .hint { margin: 14px 0 0; }
+.avisos-what ol { margin: 0; padding-left: 20px; color: var(--text); font-size: 15px; line-height: 1.5; }
+.avisos-what code { padding: 1px 5px; border-radius: 5px; background: var(--bg); font-size: 13.5px; }
+.avisos-code {
+  display: block;
+  width: 100%;
+  height: 160px;
+  margin: -14px 0 30px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text-2);
+  font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: none;
+}
+.avisos-code[hidden] { display: none; }
+.avisos-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.avisos-row:first-of-type { border-top: 0; padding-top: 2px; }
+.avisos-row label { display: flex; flex: 1; align-items: flex-start; gap: 12px; min-width: 0; cursor: pointer; }
+.avisos-row input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--accent); }
+.avisos-row strong { display: block; font-size: 15.5px; font-weight: 550; }
+.avisos-row small { display: block; margin-top: 2px; color: var(--text-2); font-size: 13.5px; line-height: 1.4; }
+.avisos-row select {
+  flex: none;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+}
+.avisos-row select:disabled { opacity: 0.45; }
+form.avisos-what[hidden] { display: none; }
+#saved.good { color: var(--good); }
+#saved.bad { color: var(--bad); }

@@ -1,0 +1,51 @@
+# O servidor completo: banco, servidor e https automático. Quem preenche as variáveis é o
+# ./instalar.sh; para fazer à mão, veja o README.
+name: gestao
+
+services:
+  banco:
+    image: mysql:8.4
+    restart: unless-stopped
+    # Ajustes para servidor pequeno: sem eles o MySQL usa cerca de 400 MB parado.
+    command: --performance-schema=OFF --innodb-buffer-pool-size=64M --max-connections=40
+    environment:
+      MYSQL_DATABASE: gestao
+      MYSQL_USER: gestao
+      MYSQL_PASSWORD: ${SENHA_BANCO:?Rode o ./instalar.sh}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - banco:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -ugestao -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  gestao:
+    # Baixa a imagem pronta; se ela não existir para a sua versão, compila aqui.
+    image: ${IMAGEM:-ghcr.io/tzolkin-collab/gestao-servidor:latest}
+    build: .
+    restart: unless-stopped
+    depends_on:
+      banco:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://gestao:${SENHA_BANCO}@banco:3306/gestao
+      PUBLIC_URL: https://${DOMINIO:?Rode o ./instalar.sh}
+      CORS_ORIGINS: https://${DOMINIO}
+      DEVICES: ${APARELHOS:-}
+      SECRET_KEY: ${CHAVE_SECRETA:?Rode o ./instalar.sh}
+
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [gestao]
+    ports: ["80:80", "443:443"]
+    # O certificado é pedido e renovado sozinho para o domínio.
+    command: caddy reverse-proxy --from ${DOMINIO} --to gestao:8080
+    volumes:
+      - certificados:/data
+
+volumes:
+  banco:
+  certificados:

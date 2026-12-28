@@ -1,0 +1,37 @@
+# Instala o servidor do jeito que o guia ensina e confere que ele responde.
+name: Instalação
+on:
+  push:
+    paths: [Dockerfile, compose.yaml, instalar.sh, copia.sh, .github/workflows/instalacao.yml, "crates/**", "web/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      IMAGEM: gestao-teste
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instala num servidor limpo
+        run: |
+          token="tzg_teste"
+          ./instalar.sh localhost "$(printf %s "$token" | sha256sum | cut -d' ' -f1)"
+      - name: O PC entra com o token dele, e só com ele
+        run: |
+          me() { curl -ks -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $1" https://localhost/api/v1/me; }
+          test "$(me tzg_teste)" = 200
+          test "$(me outro)" = 401
+      - name: Repetir mantém as senhas e acrescenta outro PC
+        run: |
+          antes=$(sed -n '/^SENHA\|^CHAVE/p' .env | sha256sum)
+          ./instalar.sh localhost "$(printf %s "tzg_dois" | sha256sum | cut -d' ' -f1)"
+          test "$antes" = "$(sed -n '/^SENHA\|^CHAVE/p' .env | sha256sum)"
+          for t in tzg_teste tzg_dois; do
+            test "$(curl -ks -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $t" https://localhost/api/v1/me)" = 200
+          done
+      - name: A cópia do banco traz os aparelhos
+        run: ./copia.sh && gunzip -c copias/*.gz | grep -q 'INSERT INTO `devices`'
+      - if: failure()
+        run: docker compose ps; docker compose logs --tail 80

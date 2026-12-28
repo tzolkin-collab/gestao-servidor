@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Widget · Tzolkin Gestão</title>
+<meta name="theme-color" content="#0d0d0d">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Gestão">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="/_m/manifest.webmanifest?v=3">
+<link rel="apple-touch-icon" href="/_m/icons/apple-touch-icon.png?v=3">
+<link rel="icon" href="/_m/icons/icon-192.png?v=3">
+<link rel="stylesheet" href="/_m/app.css">
+<link rel="stylesheet" href="/_m/avisos.css">
+</head>
+<body>
+<main class="avisos">
+  <a class="avisos-back" href="/">‹ Voltar ao Gestão</a>
+  <h1>Widget na tela do iPhone</h1>
+  <p class="avisos-state" id="state" role="status">O widget mostra as tarefas, as reuniões e o dinheiro do dia sem abrir o app. Ele usa o Scriptable, um app gratuito da App Store.</p>
+  <div class="avisos-actions" id="actions">
+    <button type="button" class="main" id="copy">Copiar o script do widget</button>
+  </div>
+  <textarea class="avisos-code" id="code" readonly hidden aria-label="Script do widget"></textarea>
+  <section class="avisos-what">
+    <h2>Como instalar</h2>
+    <ol>
+      <li>Instale o <strong>Scriptable</strong> pela App Store.</li>
+      <li>Toque em <strong>Copiar o script do widget</strong>, aqui em cima.</li>
+      <li>Abra o Scriptable, toque em <strong>+</strong>, cole o script e dê o nome <strong>Gestão</strong>.</li>
+      <li>Na tela inicial, segure num espaço vazio, toque em <strong>Editar → Adicionar Widget</strong> e escolha <strong>Scriptable</strong>.</li>
+      <li>Segure o widget novo, toque em <strong>Editar Widget</strong> e escolha o script <strong>Gestão</strong>.</li>
+    </ol>
+    <p class="hint">Funciona nos tamanhos pequeno, médio e grande, e na tela de bloqueio. Nos tamanhos médio e grande, tocar numa tarefa ou reunião abre ela. Quando sair uma versão nova do script, o próprio widget avisa: é só copiar de novo aqui e colar por cima. No campo <em>Parameter</em> do widget, escreva <code>tarefas</code>, <code>reunioes</code> ou <code>financeiro</code> para ele mostrar só isso.</p>
+    <p class="hint">O script leva uma chave que só lê o resumo do dia: ela não abre o Gestão nem altera nada. Copiar de novo gera uma chave nova e desliga a anterior. Para desligar o widget, use Aparelhos.</p>
+  </section>
+</main>
+<noscript>O Tzolkin Gestão precisa de JavaScript.</noscript>
+<script type="module" src="/_m/widget.js"></script>
+</body>
+</html>

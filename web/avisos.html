@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Avisos · Tzolkin Gestão</title>
+<meta name="theme-color" content="#0d0d0d">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Gestão">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="/_m/manifest.webmanifest?v=3">
+<link rel="apple-touch-icon" href="/_m/icons/apple-touch-icon.png?v=3">
+<link rel="icon" href="/_m/icons/icon-192.png?v=3">
+<link rel="stylesheet" href="/_m/app.css">
+<link rel="stylesheet" href="/_m/avisos.css">
+</head>
+<body>
+<main class="avisos">
+  <a class="avisos-back" href="/">‹ Voltar ao Gestão</a>
+  <h1>Avisos neste aparelho</h1>
+  <p class="avisos-state" id="state" role="status">Conferindo…</p>
+  <div class="avisos-actions" id="actions"></div>
+  <form class="avisos-what" id="settings" hidden>
+    <h2>O que chega</h2>
+    <div class="avisos-row">
+      <label><input type="checkbox" name="digest"><span><strong>Resumo da manhã</strong><small>Tarefas do dia e atrasadas, contas, reuniões.</small></span></label>
+      <select name="digest_hour" aria-label="Hora do resumo da manhã"><option value="5">5h</option><option value="6">6h</option><option value="7">7h</option><option value="8" selected>8h</option><option value="9">9h</option><option value="10">10h</option><option value="11">11h</option><option value="12">12h</option></select>
+    </div>
+    <div class="avisos-row">
+      <label><input type="checkbox" name="meetings"><span><strong>Reunião chegando</strong><small>Para cada reunião agendada com hora. O toque abre a reunião.</small></span></label>
+      <select name="meeting_lead" aria-label="Antecedência do lembrete de reunião"><option value="5">5 min antes</option><option value="10">10 min antes</option><option value="15" selected>15 min antes</option><option value="30">30 min antes</option><option value="60">1 hora antes</option></select>
+    </div>
+    <div class="avisos-row">
+      <label><input type="checkbox" name="tasks"><span><strong>Tarefas no prazo</strong><small>Com hora: antes do prazo e quando atrasa. Sem hora: as que vencem hoje (às 14h) e as que atrasaram ontem (de manhã).</small></span></label>
+      <select name="task_lead" aria-label="Antecedência do lembrete de tarefa"><option value="5">5 min antes</option><option value="10">10 min antes</option><option value="15">15 min antes</option><option value="30">30 min antes</option><option value="60" selected>1 hora antes</option></select>
+    </div>
+    <div class="avisos-row">
+      <label><input type="checkbox" name="evening"><span><strong>Fim do dia</strong><small>O que ficou aberto e o que vem amanhã: tarefas, contas, reuniões.</small></span></label>
+      <select name="evening_hour" aria-label="Hora do aviso do fim do dia"><option value="13">13h</option><option value="14">14h</option><option value="15">15h</option><option value="16">16h</option><option value="17">17h</option><option value="18" selected>18h</option><option value="19">19h</option><option value="20">20h</option><option value="21">21h</option><option value="22">22h</option></select>
+    </div>
+    <div class="avisos-row">
+      <label><input type="checkbox" name="ai"><span><strong>Resposta da IA pronta</strong><small>Quando uma resposta que levou mais de um minuto termina no computador.</small></span></label>
+    </div>
+    <p class="hint" id="saved" role="status">Vale para todos os seus aparelhos. Os quatro primeiros saem da nuvem e chegam com o computador desligado. Dia sem nada marcado não gera aviso.</p>
+  </form>
+</main>
+<noscript>O Tzolkin Gestão precisa de JavaScript.</noscript>
+<script type="module" src="/_m/avisos.js"></script>
+</body>
+</html>
