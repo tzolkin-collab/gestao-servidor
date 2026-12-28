@@ -1,0 +1,21 @@
+# Compila a 1.0.0 com a migração 0015, para poder voltar atrás depois da 1.1.0.
+name: Volta
+on:
+  push:
+    branches: [volta-1.0.0]
+permissions:
+  contents: read
+jobs:
+  volta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker build --target build -t volta .
+          id=$(docker create volta)
+          docker cp "$id:/src/target/release/gestao-server" gestao-server
+          sha256sum gestao-server
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gestao-server
+          path: gestao-server
